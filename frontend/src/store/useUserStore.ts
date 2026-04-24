@@ -1,13 +1,9 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-
-type UserRole = "user" | "admin" | "verified_user";
+import type { User, UserRole } from "../types/user";
 
 type UserState = {
-  userId: number | null;
-  role: UserRole | null;
-  fullName: string | null;
-  email: string | null;
+  user: User | null;
 
   setUser: (
     userId: number,
@@ -21,25 +17,21 @@ type UserState = {
 export const useUserStore = create<UserState>()(
   persist(
     (set) => ({
-      userId: null,
-      role: null,
-      fullName: null,
-      email: null,
+      user: null,
 
       setUser: (userId, role, fullName, email) =>
         set({
-          userId,
-          role,
-          fullName,
-          email,
+          user: {
+            id: userId,
+            role,
+            fullName,
+            email,
+          },
         }),
 
       clearUser: () =>
         set({
-          userId: null,
-          role: null,
-          fullName: null,
-          email: null,
+          user: null,
         }),
     }),
     {

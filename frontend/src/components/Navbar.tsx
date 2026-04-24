@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useAppStore } from "@/src/store/useAppStore";
+import { useUserStore } from "../store/useUserStore";
 
 export default function Navbar() {
   const language = useAppStore((s) => s.language);
   const setLanguage = useAppStore((s) => s.setLanguage);
   const fontSize = useAppStore((s) => s.fontSize);
   const setFontSize = useAppStore((s) => s.setFontSize);
+  const userId = useUserStore((s) => s.userId);
 
   return (
     <header className="w-full border-b border-gray-200 bg-white">

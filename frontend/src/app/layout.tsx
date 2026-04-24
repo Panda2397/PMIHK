@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import SettingsBar from "../components/settingBar";
+import Navbar from "../components/Navbar";
 import { Toaster } from "react-hot-toast";
 
 const geistSans = Geist({
@@ -30,10 +30,9 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-
-        <SettingsBar/>
-                <Toaster
-            position="top-center"
+        <Navbar />
+        <Toaster
+          position="top-center"
           toastOptions={{
             style: {
               borderRadius: "12px",
@@ -41,7 +40,9 @@ export default function RootLayout({
               color: "#fff",
             },
           }}
-        />{children}</body>
+        />
+        {children}
+      </body>
     </html>
   );
 }
