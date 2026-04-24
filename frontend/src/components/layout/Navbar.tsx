@@ -2,14 +2,26 @@
 
 import Link from "next/link";
 import { useAppStore } from "@/src/store/useAppStore";
-import { useUserStore } from "../store/useUserStore";
+import { useUserStore } from "../../store/useUserStore";
+import UserMenu from "@/src/components/layout/UserMenu";
+import { useAuthStore } from "../../store/useAuthStore";
+import { useRouter } from "next/navigation";
 
 export default function Navbar() {
+  const router = useRouter();
   const language = useAppStore((s) => s.language);
   const setLanguage = useAppStore((s) => s.setLanguage);
   const fontSize = useAppStore((s) => s.fontSize);
   const setFontSize = useAppStore((s) => s.setFontSize);
-  const userId = useUserStore((s) => s.userId);
+  const user = useUserStore((s) => s.user);
+  const clearUser = useUserStore((s) => s.clearUser);
+  const logout = useAuthStore((s) => s.logout);
+
+  function handleLogout() {
+    logout();
+    clearUser();
+    router.push("/");
+  }
 
   return (
     <header className="w-full border-b border-gray-200 bg-white">
@@ -93,17 +105,24 @@ export default function Navbar() {
           </div>
 
           {/* Auth buttons */}
-          <Link href="/register">
-            <button className="rounded-full bg-black px-5 py-2 text-sm font-semibold text-white hover:bg-gray-800">
-              Register
-            </button>
-          </Link>
 
-          <Link href="/login">
-            <button className="rounded-full border border-black px-5 py-2 text-sm font-semibold text-black hover:bg-gray-100">
-              Login
-            </button>
-          </Link>
+          {user ? (
+            <UserMenu fullName={user.fullName} onLogout={handleLogout} />
+          ) : (
+            <>
+              <Link href="/register">
+                <button className="rounded-full bg-black px-5 py-2 text-sm font-semibold text-white hover:bg-gray-800">
+                  Register
+                </button>
+              </Link>
+
+              <Link href="/login">
+                <button className="rounded-full border border-black px-5 py-2 text-sm font-semibold text-black hover:bg-gray-100">
+                  Login
+                </button>
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>

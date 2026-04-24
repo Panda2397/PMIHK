@@ -6,6 +6,8 @@ First, run the development server:
 
 ```bash
 npm run dev
+npm run dev -- -H 0.0.0.0 -p 3000
+phone connect to ipconfig pc address
 # or
 yarn dev
 # or

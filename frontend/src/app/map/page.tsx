@@ -1,3 +1,11 @@
+"use client";
+
+import dynamic from "next/dynamic";
+
+const MapView = dynamic(() => import("@/src/components/map/MapView"), {
+  ssr: false,
+});
+
 export default function MapPage() {
-  return <h1>Map Page</h1>;
+  return <MapView />;
 }
