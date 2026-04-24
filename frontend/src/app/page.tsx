@@ -20,6 +20,10 @@ export default function HomePage() {
     }
   }, [token]);
 
+  if (token) {
+    return null; // or a loading spinner
+  }
+
   return (
     <main className="min-h-screen bg-white text-black">
       <section className="mx-auto flex max-w-6xl flex-col items-center px-8 py-20 text-center">
@@ -32,9 +36,9 @@ export default function HomePage() {
         </h1>
 
         <p className="mt-6 max-w-2xl text-lg leading-8 text-gray-600">
-          FireSafe HK helps residents report hazards, track building risk,
-          receive emergency updates, and coordinate support during fire
-          incidents through one accessible platform.
+          VSFire helps residents report hazards, track building risk, receive
+          emergency updates, and coordinate support during fire incidents
+          through one accessible platform.
         </p>
 
         <div className="mt-8 flex flex-wrap justify-center gap-4">

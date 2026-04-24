@@ -12,7 +12,15 @@ yarn dev
 pnpm dev
 # or
 bun dev
+
 ```
+
+## Backend
+
+uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
+port change in .env
+
+url:port/api/v1
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 

@@ -14,24 +14,39 @@ export default function Navbar() {
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
         {/* Left: Logo */}
         <Link href="/" className="text-2xl font-bold tracking-tight text-black">
-          FireSafe HK
+          VSFire
         </Link>
 
         {/* Middle: Nav links */}
         <nav className="hidden items-center gap-8 md:flex">
-          <Link href="/" className="text-sm font-medium text-gray-700 hover:text-black">
+          <Link
+            href="/"
+            className="text-sm font-medium text-gray-700 hover:text-black"
+          >
             Home
           </Link>
-          <Link href="/map" className="text-sm font-medium text-gray-700 hover:text-black">
+          <Link
+            href="/map"
+            className="text-sm font-medium text-gray-700 hover:text-black"
+          >
             Map
           </Link>
-          <Link href="/buildings" className="text-sm font-medium text-gray-700 hover:text-black">
+          <Link
+            href="/buildings"
+            className="text-sm font-medium text-gray-700 hover:text-black"
+          >
             Buildings
           </Link>
-          <Link href="/reports/new" className="text-sm font-medium text-gray-700 hover:text-black">
+          <Link
+            href="/reports/new"
+            className="text-sm font-medium text-gray-700 hover:text-black"
+          >
             Report
           </Link>
-          <Link href="/emergency" className="text-sm font-medium text-gray-700 hover:text-black">
+          <Link
+            href="/emergency"
+            className="text-sm font-medium text-gray-700 hover:text-black"
+          >
             Emergency
           </Link>
         </nav>
