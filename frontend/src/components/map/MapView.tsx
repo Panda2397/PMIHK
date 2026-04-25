@@ -10,9 +10,10 @@ import {
   useMap,
 } from "react-leaflet";
 import L from "leaflet";
-import Link from "next/link";
 import toast from "react-hot-toast";
 import "leaflet/dist/leaflet.css";
+import MapLegend from "@/src/components/map/MapLegend";
+import { set } from "zod";
 
 type PinType = "shelter" | "estate" | "hospital" | "hazard";
 
@@ -27,6 +28,8 @@ type MapPin = {
   remainingSupplies?: string;
 };
 
+type LatLngTuple = [number, number];
+
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })
   ._getIconUrl;
 
@@ -36,6 +39,24 @@ L.Icon.Default.mergeOptions({
   iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
   shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
 });
+
+function createMarkerIcon(color: string) {
+  return new L.Icon({
+    iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-${color}.png`,
+    shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+    iconSize: [25, 41],
+    iconAnchor: [12, 41],
+    popupAnchor: [1, -34],
+    shadowSize: [41, 41],
+  });
+}
+
+const markerIcons = {
+  estate: createMarkerIcon("blue"),
+  shelter: createMarkerIcon("green"),
+  hospital: createMarkerIcon("red"),
+  hazard: createMarkerIcon("yellow"),
+};
 
 const mockPins: MapPin[] = [
   {
@@ -58,6 +79,24 @@ const mockPins: MapPin[] = [
   },
   {
     id: 3,
+    type: "estate",
+    name: "Fu Heng Estate",
+    position: [22.4568, 114.1692],
+    description: "Nearby public estate.",
+    district: "Tai Po",
+    riskLevel: "Medium",
+  },
+  {
+    id: 4,
+    type: "estate",
+    name: "Kwong Fuk Estate",
+    position: [22.4528, 114.1728],
+    description: "Nearby public estate.",
+    district: "Tai Po",
+    riskLevel: "Low",
+  },
+  {
+    id: 5,
     type: "hospital",
     name: "Alice Ho Miu Ling Nethersole Hospital",
     position: [22.4586, 114.1743],
@@ -65,7 +104,7 @@ const mockPins: MapPin[] = [
     district: "Tai Po",
   },
   {
-    id: 4,
+    id: 6,
     type: "hazard",
     name: "Blocked Fire Exit Report",
     position: [22.4522, 114.1627],
@@ -74,29 +113,6 @@ const mockPins: MapPin[] = [
     riskLevel: "Medium",
   },
 ];
-
-type LatLngTuple = [number, number];
-
-function MapResizeFix() {
-  const map = useMap();
-
-  useEffect(() => {
-    const run = () => {
-      setTimeout(() => {
-        map.invalidateSize();
-      }, 100);
-    };
-
-    run();
-
-    window.addEventListener("resize", run);
-    return () => {
-      window.removeEventListener("resize", run);
-    };
-  }, [map]);
-
-  return null;
-}
 
 function haversineDistance(a: LatLngTuple, b: LatLngTuple) {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -130,75 +146,135 @@ function MapController({
 }
 
 export default function MapView() {
-  const [selectedPin, setSelectedPin] = useState<MapPin | null>(null);
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState({
-    estate: true,
-    shelter: true,
-    hospital: false,
-    hazard: false,
-  });
-  const [userLocation, setUserLocation] = useState<LatLngTuple | null>(null);
+  const [selectedPin, setSelectedPin] = useState<MapPin | null>(null);
+  const [activeCategory, setActiveCategory] = useState<PinType | null>(null);
+  const SHEET_TOPS = {
+    collapsed: 78,
+    mid: 50,
+    expanded: 18,
+  };
+
+  const [sheetTop, setSheetTop] = useState(SHEET_TOPS.collapsed);
+  const [isDragging, setIsDragging] = useState(false);
   const [showUserLocation, setShowUserLocation] = useState(false);
+  const [userLocation, setUserLocation] = useState<LatLngTuple | null>(null);
+  const [referencePoint, setReferencePoint] = useState<LatLngTuple | null>(
+    null,
+  );
+  const [referenceLabel, setReferenceLabel] = useState("");
+  const [waitingForEstateReference, setWaitingForEstateReference] =
+    useState<PinType | null>(null);
   const [flyToLocation, setFlyToLocation] = useState<LatLngTuple | null>(null);
-  const [showNearestMenu, setShowNearestMenu] = useState(false);
-  const nearestMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const dragStartYRef = useRef(0);
+  const dragStartTopRef = useRef(SHEET_TOPS.collapsed);
+
+  const sheetContentRef = useRef<HTMLDivElement | null>(null);
+
+  const [bottomNavHeight, setBottomNavHeight] = useState(96);
 
   const center: LatLngTuple = [22.4507, 114.1648];
 
-  useEffect(() => {
-    console.log("MapView mounted");
-
-    const containers = document.querySelectorAll(".leaflet-container");
-    console.log("leaflet containers:", containers.length);
-
-    containers.forEach((el, index) => {
-      console.log(`container ${index + 1}:`, el);
-    });
-  }, []);
-
-  const filteredPins = useMemo(() => {
+  const searchablePins = useMemo(() => {
     return mockPins.filter((pin) => {
-      const matchesFilter =
-        (pin.type === "estate" && filters.estate) ||
-        (pin.type === "shelter" && filters.shelter) ||
-        (pin.type === "hospital" && filters.hospital) ||
-        (pin.type === "hazard" && filters.hazard);
-
-      const matchesSearch =
+      return (
         pin.name.toLowerCase().includes(search.toLowerCase()) ||
-        (pin.district || "").toLowerCase().includes(search.toLowerCase());
-
-      return matchesFilter && matchesSearch;
+        (pin.district || "").toLowerCase().includes(search.toLowerCase())
+      );
     });
-  }, [filters, search]);
+  }, [search]);
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        nearestMenuRef.current &&
-        !nearestMenuRef.current.contains(event.target as Node)
-      ) {
-        setShowNearestMenu(false);
+  const nearestResults = useMemo(() => {
+    if (!activeCategory || !referencePoint) return [];
+
+    return mockPins
+      .filter((pin) => pin.type === activeCategory)
+      .map((pin) => ({
+        ...pin,
+        distanceKm: haversineDistance(referencePoint, pin.position),
+      }))
+      .sort((a, b) => a.distanceKm - b.distanceKm);
+  }, [activeCategory, referencePoint]);
+
+  function canStartSheetDrag(target: EventTarget | null) {
+    const contentEl = sheetContentRef.current;
+    const targetNode = target as Node | null;
+
+    if (!targetNode) return true;
+
+    // Don't drag when tapping buttons / inputs / links
+    const interactiveEl = (target as HTMLElement | null)?.closest(
+      "button, input, textarea, a",
+    );
+    if (interactiveEl) return false;
+
+    // If dragging starts inside scrollable content,
+    // only allow sheet drag when scroll is already at the top
+    if (contentEl && contentEl.contains(targetNode)) {
+      return contentEl.scrollTop <= 0;
+    }
+
+    return true;
+  }
+
+  function clamp(value: number, min: number, max: number) {
+    return Math.min(Math.max(value, min), max);
+  }
+
+  function snapSheet(nextTop: number) {
+    const snapPoints = [
+      SHEET_TOPS.collapsed,
+      SHEET_TOPS.mid,
+      SHEET_TOPS.expanded,
+    ];
+
+    let nearest = snapPoints[0];
+    let minDiff = Math.abs(nextTop - nearest);
+
+    for (const point of snapPoints.slice(1)) {
+      const diff = Math.abs(nextTop - point);
+      if (diff < minDiff) {
+        minDiff = diff;
+        nearest = point;
       }
     }
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
+    setSheetTop(nearest);
+  }
 
-  function toggleFilter(key: keyof typeof filters) {
-    setFilters((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
+  function handleDragStart(clientY: number, target: EventTarget | null) {
+    if (!canStartSheetDrag(target)) return;
+
+    setIsDragging(true);
+    dragStartYRef.current = clientY;
+    dragStartTopRef.current = sheetTop;
+  }
+
+  function handleDragMove(clientY: number) {
+    if (!isDragging) return;
+
+    const deltaY = clientY - dragStartYRef.current;
+    const deltaPercent = (deltaY / window.innerHeight) * 100;
+    const nextTop = clamp(dragStartTopRef.current + deltaPercent, 12, 82);
+
+    setSheetTop(nextTop);
+  }
+
+  function handleDragEnd() {
+    if (!isDragging) return;
+
+    setIsDragging(false);
+    snapSheet(sheetTop);
   }
 
   function handleToggleCurrentLocation() {
     if (showUserLocation) {
       setShowUserLocation(false);
+      setUserLocation(null);
+      setReferencePoint(null);
+      setReferenceLabel("");
+      toast.success("Current location hidden.");
       return;
     }
 
@@ -216,6 +292,8 @@ export default function MapView() {
 
         setUserLocation(nextLocation);
         setShowUserLocation(true);
+        setReferencePoint(nextLocation);
+        setReferenceLabel("Current location");
         setFlyToLocation(nextLocation);
         toast.success("Current location loaded.");
       },
@@ -230,40 +308,74 @@ export default function MapView() {
     );
   }
 
-  function handleFindNearest(targetType: PinType) {
-    if (!userLocation) {
-      toast.error("Please enable your location first.");
+  function handleCategoryClick(category: PinType) {
+    setActiveCategory(category);
+
+    if (userLocation) {
+      setReferencePoint(userLocation);
+      setReferenceLabel("Current location");
+      toast.success(`Showing nearest ${category}s.`);
+      setSheetTop(SHEET_TOPS.expanded);
       return;
     }
 
-    const candidates = mockPins.filter((pin) => pin.type === targetType);
-
-    if (candidates.length === 0) {
-      toast.error("No matching locations found.");
+    if (selectedPin && selectedPin.type === "estate") {
+      setReferencePoint(selectedPin.position);
+      setReferenceLabel(selectedPin.name);
+      toast.success(`Showing nearest ${category}s.`);
+      setSheetTop(SHEET_TOPS.expanded);
       return;
     }
 
-    let nearest = candidates[0];
-    let minDistance = haversineDistance(userLocation, nearest.position);
+    setWaitingForEstateReference(category);
+    toast(
+      "Please select an estate pin as reference, or enable current location.",
+    );
+  }
 
-    for (const pin of candidates.slice(1)) {
-      const d = haversineDistance(userLocation, pin.position);
-      if (d < minDistance) {
-        minDistance = d;
-        nearest = pin;
+  function handlePinClick(pin: MapPin) {
+    setSelectedPin(pin);
+    setFlyToLocation(pin.position);
+
+    if (waitingForEstateReference && pin.type === "estate") {
+      setReferencePoint(pin.position);
+      setReferenceLabel(pin.name);
+      setActiveCategory(waitingForEstateReference);
+      setSheetTop(SHEET_TOPS.expanded);
+      setWaitingForEstateReference(null);
+      toast.success(
+        `Showing nearest ${waitingForEstateReference}s from ${pin.name}.`,
+      );
+      return;
+    }
+  }
+
+  useEffect(() => {
+    function updateBottomNavHeight() {
+      const nav = document.getElementById("mobile-bottom-nav");
+      if (nav) {
+        setBottomNavHeight(nav.offsetHeight);
       }
     }
 
-    setSelectedPin(nearest);
-    setFlyToLocation(nearest.position);
-    setShowNearestMenu(false);
-    toast.success(`Showing nearest ${targetType}.`);
-  }
+    updateBottomNavHeight();
+    window.addEventListener("resize", updateBottomNavHeight);
+
+    return () => {
+      window.removeEventListener("resize", updateBottomNavHeight);
+    };
+  }, []);
+
+  const sheetTitle = activeCategory
+    ? `Nearest ${activeCategory}s`
+    : selectedPin
+      ? selectedPin.name
+      : "Nearby Information";
 
   return (
-    <div className="fixed inset-0 h-[100dvh] overflow-hidden bg-white">
+    <div className="fixed inset-0 h-[100dvh] overflow-hidden bg-white overscroll-none">
       {/* Top search bar */}
-      <div className="absolute left-4 right-4 top-4 z-[1000]">
+      <div className="absolute left-4 right-4 z-[1000] top-[max(1rem,env(safe-area-inset-top))]">
         <div className="flex items-center gap-3 rounded-full bg-white px-4 py-3 shadow-lg">
           <div className="text-lg">🔍</div>
 
@@ -275,123 +387,69 @@ export default function MapView() {
             className="w-full bg-transparent text-sm outline-none"
           />
 
-          <button className="rounded-full hover:bg-gray-100 p-1">
-            <img
-              src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&q=80&auto=format&fit=crop"
-              alt="User avatar"
-              className="h-8 w-8 rounded-full object-cover"
-            />
+          <button
+            type="button"
+            onClick={handleToggleCurrentLocation}
+            className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700"
+          >
+            {showUserLocation ? "Hide" : "Locate"}
           </button>
         </div>
       </div>
 
       {/* Category chips */}
-      <div className="absolute left-4 right-4 top-20 mt-3 z-[1000] overflow-x-auto">
+      <div className="absolute left-4 right-4 top-20 z-[1000] overflow-x-auto">
         <div className="flex gap-2 pb-1">
           <Chip
             label="Estates"
-            active={filters.estate}
-            onClick={() => toggleFilter("estate")}
+            active={activeCategory === "estate"}
+            onClick={() => handleCategoryClick("estate")}
           />
           <Chip
             label="Shelters"
-            active={filters.shelter}
-            onClick={() => toggleFilter("shelter")}
+            active={activeCategory === "shelter"}
+            onClick={() => handleCategoryClick("shelter")}
           />
           <Chip
             label="Hospitals"
-            active={filters.hospital}
-            onClick={() => toggleFilter("hospital")}
-          />
-          <Chip
-            label="Hazards"
-            active={filters.hazard}
-            onClick={() => toggleFilter("hazard")}
+            active={activeCategory === "hospital"}
+            onClick={() => handleCategoryClick("hospital")}
           />
         </div>
       </div>
 
-      {/* Right-side floating controls */}
-      <div className="absolute right-4 top-36 z-[1000] flex flex-col gap-3">
-        <button
-          onClick={handleToggleCurrentLocation}
-          className="rounded-full bg-white px-4 py-3 text-sm font-medium text-gray-700 shadow-lg hover:bg-gray-50"
+      {/* Legend */}
+      {sheetTop > 45 && (
+        <div
+          className="absolute left-4 z-[1000] transition-all duration-300"
+          style={{
+            bottom: `calc(${100 - sheetTop}% + 1rem + env(safe-area-inset-bottom))`,
+          }}
         >
-          {showUserLocation ? "Hide" : "Locate"}
-        </button>
-
-        <div className="relative" ref={nearestMenuRef}>
-          <button
-            onClick={() => setShowNearestMenu((prev) => !prev)}
-            className="rounded-full bg-white px-4 py-3 text-sm font-medium text-gray-700 shadow-lg hover:bg-gray-50"
-          >
-            Nearest
-          </button>
-
-          {showNearestMenu && (
-            <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white p-2 shadow-xl">
-              <button
-                onClick={() => handleFindNearest("estate")}
-                className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-gray-100"
-              >
-                Nearest Estate
-              </button>
-              <button
-                onClick={() => handleFindNearest("shelter")}
-                className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-gray-100"
-              >
-                Nearest Shelter
-              </button>
-              <button
-                onClick={() => handleFindNearest("hospital")}
-                className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-gray-100"
-              >
-                Nearest Hospital
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom detail sheet */}
-      {selectedPin && (
-        <div className="absolute bottom-20 left-4 right-4 z-[1000] rounded-3xl bg-white p-4 shadow-2xl">
-          <div className="mb-3 flex justify-center">
-            <div className="h-1.5 w-10 rounded-full bg-gray-300" />
-          </div>
-
-          <PinDetailCard pin={selectedPin} />
+          <MapLegend />
         </div>
       )}
 
-      {/* Bottom nav */}
-      <div className="absolute bottom-0 left-0 right-0 z-[1000] border-t border-gray-200 bg-white px-4 py-3">
-        <div className="flex items-center justify-around">
-          <BottomNavItem label="Explore" active={false} href="/" />
-          <BottomNavItem label="Map" active={true} href="/map" />
-          <BottomNavItem label="Report" active={false} href="/reports/new" />
-        </div>
-      </div>
-
+      {/* Map */}
       <MapContainer
         center={center}
         zoom={14}
         scrollWheelZoom
-        className="h-full w-full"
+        className="absolute inset-0 z-0"
       >
         <MapController flyToLocation={flyToLocation} />
-        <MapResizeFix />
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution="&copy; OpenStreetMap & Carto"
+          url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
         />
 
-        {filteredPins.map((pin) => (
+        {searchablePins.map((pin) => (
           <Marker
             key={pin.id}
             position={pin.position}
+            icon={markerIcons[pin.type]}
             eventHandlers={{
-              click: () => setSelectedPin(pin),
+              click: () => handlePinClick(pin),
             }}
           >
             <Popup>
@@ -414,6 +472,134 @@ export default function MapView() {
           </>
         )}
       </MapContainer>
+
+      {/* Bottom sheet */}
+
+      <div
+        className={`absolute bottom-0 left-0 right-0 z-[1000] rounded-t-3xl bg-white shadow-2xl ${
+          isDragging ? "" : "transition-all duration-300"
+        }`}
+        style={{ top: `${sheetTop}%` }}
+        onMouseDown={(e) => handleDragStart(e.clientY, e.target)}
+        onMouseMove={(e) => handleDragMove(e.clientY)}
+        onMouseUp={handleDragEnd}
+        onMouseLeave={handleDragEnd}
+        onTouchStart={(e) => handleDragStart(e.touches[0].clientY, e.target)}
+        onTouchMove={(e) => handleDragMove(e.touches[0].clientY)}
+        onTouchEnd={handleDragEnd}
+      >
+        <div className="px-4 pt-3">
+          <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-gray-300" />
+        </div>
+
+        <div className="flex items-center justify-between px-5 pb-3">
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900">{sheetTitle}</h2>
+            {referenceLabel && (
+              <p className="mt-1 text-sm text-gray-500">
+                Based on: {referenceLabel}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveCategory(null);
+              setSelectedPin(null);
+              setReferenceLabel("");
+              setReferencePoint(null);
+              setSheetTop(SHEET_TOPS.collapsed);
+            }}
+            className="rounded-full bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div
+          ref={sheetContentRef}
+          className="h-[calc(100%-80px)] overflow-y-auto px-5"
+          style={{
+            paddingBottom: `calc(${bottomNavHeight}px + 1rem + env(safe-area-inset-bottom))`,
+          }}
+        >
+          {activeCategory && referencePoint ? (
+            <div className="space-y-4">
+              {nearestResults.length === 0 ? (
+                <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
+                  No nearby results found.
+                </div>
+              ) : (
+                nearestResults.map((item) => (
+                  <div
+                    key={item.id}
+                    className="w-full rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-sm"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPin(item);
+                        setFlyToLocation(item.position);
+                      }}
+                      className="block w-full text-left"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-base font-semibold text-gray-900">
+                            {item.name}
+                          </p>
+                          <p className="mt-1 text-sm text-gray-500">
+                            {item.district || "Unknown district"}
+                          </p>
+                        </div>
+
+                        <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
+                          {item.distanceKm.toFixed(2)} km
+                        </span>
+                      </div>
+
+                      {item.type === "shelter" && (
+                        <p className="mt-3 text-sm text-gray-600">
+                          Supplies: {item.remainingSupplies || "Unknown"}
+                        </p>
+                      )}
+
+                      {item.type === "estate" && (
+                        <p className="mt-3 text-sm text-gray-600">
+                          Risk level: {item.riskLevel || "Unknown"}
+                        </p>
+                      )}
+                    </button>
+
+                    <div className="mt-4 flex gap-3">
+                      <button
+                        type="button"
+                        className="flex-1 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white"
+                      >
+                        Issue
+                      </button>
+
+                      <button
+                        type="button"
+                        className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800"
+                      >
+                        Forum
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : selectedPin ? (
+            <PinDetailCard pin={selectedPin} />
+          ) : (
+            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
+              Select a category or tap a pin on the map.
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -467,11 +653,11 @@ function PinDetailCard({ pin }: { pin: MapPin }) {
       </div>
 
       <div className="flex gap-3">
-        <button className="flex-1 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white hover:bg-gray-800">
+        <button className="flex-1 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white">
           Issue
         </button>
 
-        <button className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100">
+        <button className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
           Forum
         </button>
       </div>
@@ -487,33 +673,5 @@ function InfoRow({ label, value }: { label: string; value: string }) {
         {value}
       </span>
     </div>
-  );
-}
-
-function BottomNavItem({
-  label,
-  active,
-  href,
-}: {
-  label: string;
-  active: boolean;
-  href: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`flex flex-col items-center gap-1 text-xs font-medium ${
-        active ? "text-black" : "text-gray-500"
-      }`}
-    >
-      <div
-        className={`h-10 w-10 rounded-full flex items-center justify-center ${
-          active ? "bg-blue-100 text-blue-700" : "bg-gray-100"
-        }`}
-      >
-        •
-      </div>
-      <span>{label}</span>
-    </Link>
   );
 }

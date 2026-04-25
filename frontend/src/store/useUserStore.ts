@@ -5,12 +5,7 @@ import type { User, UserRole } from "../types/user";
 type UserState = {
   user: User | null;
 
-  setUser: (
-    userId: number,
-    role: UserRole,
-    fullName: string,
-    email: string,
-  ) => void;
+  setUser: (user: User) => void;
   clearUser: () => void;
 };
 
@@ -19,15 +14,7 @@ export const useUserStore = create<UserState>()(
     (set) => ({
       user: null,
 
-      setUser: (userId, role, fullName, email) =>
-        set({
-          user: {
-            id: userId,
-            role,
-            fullName,
-            email,
-          },
-        }),
+      setUser: (user) => set({ user }),
 
       clearUser: () =>
         set({

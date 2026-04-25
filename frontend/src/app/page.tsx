@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useAppStore } from "@/src/store/useAppStore";
 import { translations } from "@/src/lib/translations";
-import { useAuthStore } from "../store/useAuthStore";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useAuthStore } from "@/src/store/useAuthStore";
 
 export default function HomePage() {
   const language = useAppStore((state) => state.language);
@@ -16,73 +16,77 @@ export default function HomePage() {
 
   useEffect(() => {
     if (token) {
-      router.replace("/map"); // or push
+      router.replace("/map");
     }
-  }, [token]);
+  }, [token, router]);
 
   if (token) {
-    return null; // or a loading spinner
+    return null;
   }
 
   return (
-    <main className="min-h-screen bg-white text-black">
-      <section className="mx-auto flex max-w-6xl flex-col items-center px-8 py-20 text-center">
-        <span className="mb-4 rounded-full bg-orange-100 px-4 py-1 text-sm font-medium text-orange-700">
-          Community Fire Safety & Emergency Response
-        </span>
+    <main className="min-h-screen bg-[#f8fafc] px-5 py-8 text-black">
+      <section className="mx-auto flex max-w-md flex-col">
+        <div className="rounded-3xl bg-black px-6 py-8 text-white shadow-lg">
+          <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-medium">
+            Community Fire Safety Platform
+          </span>
 
-        <h1 className="max-w-4xl text-4xl font-bold leading-tight md:text-6xl">
-          Prevent fire risks earlier. Respond faster during emergencies.
-        </h1>
+          <h1 className="mt-4 text-3xl font-bold leading-tight">
+            Prevent fire risks earlier. Respond faster during emergencies.
+          </h1>
 
-        <p className="mt-6 max-w-2xl text-lg leading-8 text-gray-600">
-          VSFire helps residents report hazards, track building risk, receive
-          emergency updates, and coordinate support during fire incidents
-          through one accessible platform.
-        </p>
+          <p className="mt-4 text-sm leading-6 text-white/80">
+            VSFire helps residents report hazards, check building risks, locate
+            nearby shelters, and access emergency support through one
+            mobile-friendly platform.
+          </p>
 
-        <div className="mt-8 flex flex-wrap justify-center gap-4">
-          <Link href="/register">
-            <button className="rounded-xl bg-black px-6 py-3 text-base font-semibold text-white hover:bg-gray-800">
-              {t.register}
-            </button>
-          </Link>
+          <div className="mt-6 flex gap-3">
+            <Link href="/register" className="flex-1">
+              <button className="w-full rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-black">
+                {t.register}
+              </button>
+            </Link>
 
-          <Link href="/login">
-            <button className="rounded-xl border border-gray-300 px-6 py-3 text-base font-semibold hover:bg-gray-100">
-              {t.login}
-            </button>
-          </Link>
+            <Link href="/login" className="flex-1">
+              <button className="w-full rounded-2xl border border-white/30 px-4 py-3 text-sm font-semibold text-white">
+                {t.login}
+              </button>
+            </Link>
+          </div>
         </div>
-      </section>
 
-      <section className="mx-auto max-w-6xl px-8 pb-20">
-        <div className="grid gap-6 md:grid-cols-3">
-          <div className="rounded-2xl border border-gray-200 p-6 shadow-sm">
-            <h2 className="text-xl font-semibold">Hazard Reporting</h2>
-            <p className="mt-3 text-gray-600">
-              Users can report blocked exits, broken alarms, fire hazards, and
-              other safety issues with photos and location details.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-gray-200 p-6 shadow-sm">
-            <h2 className="text-xl font-semibold">Risk Awareness</h2>
-            <p className="mt-3 text-gray-600">
-              Buildings can be viewed by area and risk level, helping residents
-              understand nearby hazards and stay prepared.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-gray-200 p-6 shadow-sm">
-            <h2 className="text-xl font-semibold">Emergency Support</h2>
-            <p className="mt-3 text-gray-600">
-              During incidents, users can access emergency information, locate
-              shelters and aid points, and receive important alerts.
-            </p>
-          </div>
+        <div className="mt-6 space-y-3">
+          <FeatureCard
+            title="Hazard Reporting"
+            description="Residents can report blocked exits, broken alarms, and other fire hazards with photo and location details."
+          />
+          <FeatureCard
+            title="Risk Awareness"
+            description="Users can view nearby estates and understand building risk levels based on recent safety reports."
+          />
+          <FeatureCard
+            title="Emergency Support"
+            description="During incidents, users can access maps, shelters, and essential support information quickly."
+          />
         </div>
       </section>
     </main>
+  );
+}
+
+function FeatureCard({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+      <h2 className="text-base font-semibold text-gray-900">{title}</h2>
+      <p className="mt-2 text-sm leading-6 text-gray-600">{description}</p>
+    </div>
   );
 }

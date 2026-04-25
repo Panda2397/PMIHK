@@ -38,14 +38,12 @@ export default function LoginPage() {
         `Login successful. Welcome, ${JSON.stringify(response.data)}!`,
       );
       setToken(response.data.access_token);
-      useUserStore
-        .getState()
-        .setUser(
-          response.data.user_id,
-          response.data.role,
-          response.data.user.fullName,
-          response.data.user.email,
-        );
+      useUserStore.getState().setUser({
+        id: response.data.user_id,
+        role: response.data.role,
+        fullName: response.data.user.fullName,
+        email: response.data.user.email,
+      });
 
       router.push("/");
     } catch (error: any) {
