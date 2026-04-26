@@ -14,8 +14,14 @@ import toast from "react-hot-toast";
 import "leaflet/dist/leaflet.css";
 import MapLegend from "@/src/components/map/MapLegend";
 import { set } from "zod";
+import Link from "next/dist/client/link";
 
 type PinType = "shelter" | "estate" | "hospital" | "hazard";
+
+type MapViewProps = {
+  mode?: "view" | "select-building";
+  onSelectBuilding?: (building: MapPin) => void;
+};
 
 type MapPin = {
   id: number;
@@ -26,6 +32,8 @@ type MapPin = {
   district?: string;
   riskLevel?: string;
   remainingSupplies?: string;
+
+  buildingId?: number;
 };
 
 type LatLngTuple = [number, number];
@@ -76,6 +84,7 @@ const mockPins: MapPin[] = [
     description: "Public housing estate with recent safety reports.",
     district: "Tai Po",
     riskLevel: "High",
+    buildingId: 1,
   },
   {
     id: 3,
@@ -85,6 +94,7 @@ const mockPins: MapPin[] = [
     description: "Nearby public estate.",
     district: "Tai Po",
     riskLevel: "Medium",
+    buildingId: 2,
   },
   {
     id: 4,
@@ -94,6 +104,7 @@ const mockPins: MapPin[] = [
     description: "Nearby public estate.",
     district: "Tai Po",
     riskLevel: "Low",
+    buildingId: 3,
   },
   {
     id: 5,
@@ -145,7 +156,10 @@ function MapController({
   return null;
 }
 
-export default function MapView() {
+export default function MapView({
+  mode = "view",
+  onSelectBuilding,
+}: MapViewProps) {
   const [search, setSearch] = useState("");
   const [selectedPin, setSelectedPin] = useState<MapPin | null>(null);
   const [activeCategory, setActiveCategory] = useState<PinType | null>(null);
@@ -334,6 +348,14 @@ export default function MapView() {
   }
 
   function handlePinClick(pin: MapPin) {
+    if (mode === "select-building") {
+      if (pin.type !== "estate") {
+        toast.error("Please select a building.");
+        return;
+      }
+      onSelectBuilding?.(pin);
+      return;
+    }
     setSelectedPin(pin);
     setFlyToLocation(pin.position);
 
@@ -375,48 +397,51 @@ export default function MapView() {
   return (
     <div className="fixed inset-0 h-[100dvh] overflow-hidden bg-white overscroll-none">
       {/* Top search bar */}
-      <div className="absolute left-4 right-4 z-[1000] top-[max(1rem,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-3 rounded-full bg-white px-4 py-3 shadow-lg">
-          <div className="text-lg">🔍</div>
+      {mode === "view" && (
+        <div>
+          <div className="absolute left-4 right-4 z-[1000] top-[max(1rem,env(safe-area-inset-top))]">
+            <div className="flex items-center gap-3 rounded-full bg-white px-4 py-3 shadow-lg">
+              <div className="text-lg">🔍</div>
 
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search estates, shelters, districts..."
-            className="w-full bg-transparent text-sm outline-none"
-          />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search estates, shelters, districts..."
+                className="w-full bg-transparent text-sm outline-none"
+              />
 
-          <button
-            type="button"
-            onClick={handleToggleCurrentLocation}
-            className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700"
-          >
-            {showUserLocation ? "Hide" : "Locate"}
-          </button>
+              <button
+                type="button"
+                onClick={handleToggleCurrentLocation}
+                className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700"
+              >
+                {showUserLocation ? "Hide" : "Locate"}
+              </button>
+            </div>
+          </div>
+          /* Category chips */
+          <div className="absolute left-4 right-4 top-20 z-[1000] overflow-x-auto">
+            <div className="flex gap-2 pb-1">
+              <Chip
+                label="Estates"
+                active={activeCategory === "estate"}
+                onClick={() => handleCategoryClick("estate")}
+              />
+              <Chip
+                label="Shelters"
+                active={activeCategory === "shelter"}
+                onClick={() => handleCategoryClick("shelter")}
+              />
+              <Chip
+                label="Hospitals"
+                active={activeCategory === "hospital"}
+                onClick={() => handleCategoryClick("hospital")}
+              />
+            </div>
+          </div>
         </div>
-      </div>
-
-      {/* Category chips */}
-      <div className="absolute left-4 right-4 top-20 z-[1000] overflow-x-auto">
-        <div className="flex gap-2 pb-1">
-          <Chip
-            label="Estates"
-            active={activeCategory === "estate"}
-            onClick={() => handleCategoryClick("estate")}
-          />
-          <Chip
-            label="Shelters"
-            active={activeCategory === "shelter"}
-            onClick={() => handleCategoryClick("shelter")}
-          />
-          <Chip
-            label="Hospitals"
-            active={activeCategory === "hospital"}
-            onClick={() => handleCategoryClick("hospital")}
-          />
-        </div>
-      </div>
+      )}
 
       {/* Legend */}
       {sheetTop > 45 && (
@@ -452,14 +477,16 @@ export default function MapView() {
               click: () => handlePinClick(pin),
             }}
           >
-            <Popup>
-              <div className="min-w-[180px]">
-                <p className="font-semibold">{pin.name}</p>
-                <p className="mt-1 text-sm text-gray-600 capitalize">
-                  {pin.type}
-                </p>
-              </div>
-            </Popup>
+            {mode === "view" && (
+              <Popup>
+                <div className="min-w-[180px]">
+                  <p className="font-semibold">{pin.name}</p>
+                  <p className="mt-1 text-sm text-gray-600 capitalize">
+                    {pin.type}
+                  </p>
+                </div>
+              </Popup>
+            )}
           </Marker>
         ))}
 
@@ -471,135 +498,152 @@ export default function MapView() {
             <Circle center={userLocation} radius={40} />
           </>
         )}
+
+        {mode === "select-building" && selectedPin && (
+          <div className="absolute bottom-6 left-4 right-4 z-[1100] rounded-2xl bg-white p-4 shadow-xl">
+            <p className="text-sm text-gray-500">Selected building</p>
+            <h2 className="text-lg font-semibold">{selectedPin.name}</h2>
+
+            <button
+              onClick={() => onSelectBuilding?.(selectedPin)}
+              className="mt-3 w-full rounded-xl bg-black px-4 py-3 text-white"
+            >
+              Confirm
+            </button>
+          </div>
+        )}
       </MapContainer>
 
       {/* Bottom sheet */}
 
-      <div
-        className={`absolute bottom-0 left-0 right-0 z-[1000] rounded-t-3xl bg-white shadow-2xl ${
-          isDragging ? "" : "transition-all duration-300"
-        }`}
-        style={{ top: `${sheetTop}%` }}
-        onMouseDown={(e) => handleDragStart(e.clientY, e.target)}
-        onMouseMove={(e) => handleDragMove(e.clientY)}
-        onMouseUp={handleDragEnd}
-        onMouseLeave={handleDragEnd}
-        onTouchStart={(e) => handleDragStart(e.touches[0].clientY, e.target)}
-        onTouchMove={(e) => handleDragMove(e.touches[0].clientY)}
-        onTouchEnd={handleDragEnd}
-      >
-        <div className="px-4 pt-3">
-          <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-gray-300" />
-        </div>
-
-        <div className="flex items-center justify-between px-5 pb-3">
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900">{sheetTitle}</h2>
-            {referenceLabel && (
-              <p className="mt-1 text-sm text-gray-500">
-                Based on: {referenceLabel}
-              </p>
-            )}
+      {mode === "view" && (
+        <div
+          className={`absolute bottom-0 left-0 right-0 z-[1000] rounded-t-3xl bg-white shadow-2xl ${
+            isDragging ? "" : "transition-all duration-300"
+          }`}
+          style={{ top: `${sheetTop}%` }}
+          onMouseDown={(e) => handleDragStart(e.clientY, e.target)}
+          onMouseMove={(e) => handleDragMove(e.clientY)}
+          onMouseUp={handleDragEnd}
+          onMouseLeave={handleDragEnd}
+          onTouchStart={(e) => handleDragStart(e.touches[0].clientY, e.target)}
+          onTouchMove={(e) => handleDragMove(e.touches[0].clientY)}
+          onTouchEnd={handleDragEnd}
+        >
+          <div className="px-4 pt-3">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-gray-300" />
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveCategory(null);
-              setSelectedPin(null);
-              setReferenceLabel("");
-              setReferencePoint(null);
-              setSheetTop(SHEET_TOPS.collapsed);
-            }}
-            className="rounded-full bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div
-          ref={sheetContentRef}
-          className="h-[calc(100%-80px)] overflow-y-auto px-5"
-          style={{
-            paddingBottom: `calc(${bottomNavHeight}px + 1rem + env(safe-area-inset-bottom))`,
-          }}
-        >
-          {activeCategory && referencePoint ? (
-            <div className="space-y-4">
-              {nearestResults.length === 0 ? (
-                <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
-                  No nearby results found.
-                </div>
-              ) : (
-                nearestResults.map((item) => (
-                  <div
-                    key={item.id}
-                    className="w-full rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-sm"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedPin(item);
-                        setFlyToLocation(item.position);
-                      }}
-                      className="block w-full text-left"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-base font-semibold text-gray-900">
-                            {item.name}
-                          </p>
-                          <p className="mt-1 text-sm text-gray-500">
-                            {item.district || "Unknown district"}
-                          </p>
-                        </div>
-
-                        <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-                          {item.distanceKm.toFixed(2)} km
-                        </span>
-                      </div>
-
-                      {item.type === "shelter" && (
-                        <p className="mt-3 text-sm text-gray-600">
-                          Supplies: {item.remainingSupplies || "Unknown"}
-                        </p>
-                      )}
-
-                      {item.type === "estate" && (
-                        <p className="mt-3 text-sm text-gray-600">
-                          Risk level: {item.riskLevel || "Unknown"}
-                        </p>
-                      )}
-                    </button>
-
-                    <div className="mt-4 flex gap-3">
-                      <button
-                        type="button"
-                        className="flex-1 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white"
-                      >
-                        Issue
-                      </button>
-
-                      <button
-                        type="button"
-                        className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800"
-                      >
-                        Forum
-                      </button>
-                    </div>
-                  </div>
-                ))
+          <div className="flex items-center justify-between px-5 pb-3">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">{sheetTitle}</h2>
+              {referenceLabel && (
+                <p className="mt-1 text-sm text-gray-500">
+                  Based on: {referenceLabel}
+                </p>
               )}
             </div>
-          ) : selectedPin ? (
-            <PinDetailCard pin={selectedPin} />
-          ) : (
-            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
-              Select a category or tap a pin on the map.
-            </div>
-          )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveCategory(null);
+                setSelectedPin(null);
+                setReferenceLabel("");
+                setReferencePoint(null);
+                setSheetTop(SHEET_TOPS.collapsed);
+              }}
+              className="rounded-full bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div
+            ref={sheetContentRef}
+            className="h-[calc(100%-80px)] overflow-y-auto px-5"
+            style={{
+              paddingBottom: `calc(${bottomNavHeight}px + 1rem + env(safe-area-inset-bottom))`,
+            }}
+          >
+            {activeCategory && referencePoint ? (
+              <div className="space-y-4">
+                {nearestResults.length === 0 ? (
+                  <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
+                    No nearby results found.
+                  </div>
+                ) : (
+                  nearestResults.map((item) => (
+                    <div
+                      key={item.id}
+                      className="w-full rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-sm"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedPin(item);
+                          setFlyToLocation(item.position);
+                        }}
+                        className="block w-full text-left"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-base font-semibold text-gray-900">
+                              {item.name}
+                            </p>
+                            <p className="mt-1 text-sm text-gray-500">
+                              {item.district || "Unknown district"}
+                            </p>
+                          </div>
+
+                          <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
+                            {item.distanceKm.toFixed(2)} km
+                          </span>
+                        </div>
+
+                        {item.type === "shelter" && (
+                          <p className="mt-3 text-sm text-gray-600">
+                            Supplies: {item.remainingSupplies || "Unknown"}
+                          </p>
+                        )}
+
+                        {item.type === "estate" && (
+                          <p className="mt-3 text-sm text-gray-600">
+                            Risk level: {item.riskLevel || "Unknown"}
+                          </p>
+                        )}
+                      </button>
+                      {item.buildingId && (
+                        <div className="flex gap-3 mt-3">
+                          <Link
+                            href={`/buildings/${item.buildingId}/issues`}
+                            className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800 bg-black text-white"
+                          >
+                            Issue
+                          </Link>
+
+                          <Link
+                            href={`/buildings/${item.buildingId}/forum`}
+                            className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800"
+                          >
+                            Forum
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            ) : selectedPin ? (
+              <PinDetailCard pin={selectedPin} />
+            ) : (
+              <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
+                Select a category or tap a pin on the map.
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -652,15 +696,23 @@ function PinDetailCard({ pin }: { pin: MapPin }) {
         )}
       </div>
 
-      <div className="flex gap-3">
-        <button className="flex-1 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white">
-          Issue
-        </button>
+      {pin.buildingId && (
+        <div className="flex gap-3">
+          <Link
+            href={`/buildings/${pin.buildingId}/issues`}
+            className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800 bg-black text-white"
+          >
+            Issue
+          </Link>
 
-        <button className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
-          Forum
-        </button>
-      </div>
+          <Link
+            href={`/buildings/${pin.buildingId}/forum`}
+            className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800"
+          >
+            Forum
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

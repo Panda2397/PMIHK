@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const navItems = [
   { label: "Home", href: "/home" },
   { label: "Map", href: "/map" },
-  { label: "Report", href: "/reports/new" },
+  { label: "Report", href: "/reports" },
   { label: "Alerts", href: "/alerts" },
   { label: "Profile", href: "/profile" },
 ];
@@ -28,9 +28,7 @@ export default function MobileBottomNav() {
             >
               <div
                 className={`flex h-10 w-10 items-center justify-center rounded-full transition ${
-                  active
-                    ? "bg-black text-white"
-                    : "bg-gray-100 text-gray-500"
+                  active ? "bg-black text-white" : "bg-gray-100 text-gray-500"
                 }`}
               >
                 •
