@@ -38,22 +38,10 @@ const mockIssues: BuildingIssue[] = [
     issueType: "Fire Safety",
     isSolved: false,
     imageUrl:
-      "https://images.unsplash.com/photo-1520607162513-77705c0f0d4a?w=400&q=80&auto=format&fit=crop",
+      "https://media.discordapp.net/attachments/898739278350286869/1498257546446635038/image.png?ex=69f08093&is=69ef2f13&hm=a308f24d0a481da6e8aacce08938a33e7b16a9b0df0f7c600259840411a9cef2&=&format=webp&quality=lossless&width=663&height=911",
     sameIssueCount: 8,
   },
-  {
-    id: 102,
-    title: "Boxes blocking escape route",
-    description:
-      "Cardboard boxes and old furniture are placed near the escape staircase on 8/F.",
-    postedAt: "2026-04-18T09:10:00",
-    updatedAt: "2026-04-24T18:40:00",
-    issueType: "Blocked Exit",
-    isSolved: false,
-    imageUrl:
-      "https://images.unsplash.com/photo-1581093458791-9d15482442f6?w=400&q=80&auto=format&fit=crop",
-    sameIssueCount: 5,
-  },
+
   {
     id: 103,
     title: "Fire alarm maintenance completed",

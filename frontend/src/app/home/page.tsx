@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useUserStore } from "@/src/store/useUserStore";
-
+import { useEmergencyStore } from "@/src/store/useEmergencyStore";
+import toast from "react-hot-toast";
 export default function HomeDashboardPage() {
   const user = useUserStore((s) => s.user);
 
   const userName = user ? user.fullName : "Resident";
   const role = user ? user.role : undefined;
-
+  const setEmergencyMode = useEmergencyStore((s) => s.setEmergencyMode);
+  const isEmergencyMode = useEmergencyStore((s) => s.isEmergencyMode);
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-24 pt-5 text-black">
       <div className="mx-auto max-w-md space-y-5">
@@ -26,6 +28,31 @@ export default function HomeDashboardPage() {
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black text-lg font-semibold text-white">
             {userName.charAt(0)}
           </div>
+
+          <button
+            onClick={() => {
+              setEmergencyMode({
+                id: 1,
+                title: "Fire Incident Near Tai Po Estate",
+                description:
+                  "Emergency response is active for a reported fire nearby.",
+                type: "fire",
+                severity: "high",
+                buildingId: 1,
+                buildingName: "Tai Po Estate",
+                district: "Tai Po",
+                updatedAt: new Date().toISOString(),
+              });
+              toast.success("Demo emergency mode activated");
+              toast.success(
+                isEmergencyMode
+                  ? "Emergency mode is now active"
+                  : "Emergency mode deactivated",
+              );
+            }}
+          >
+            Enter Demo Emergency Mode
+          </button>
         </section>
 
         <section className="rounded-3xl bg-black p-5 text-white shadow-lg">

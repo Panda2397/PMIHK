@@ -14,16 +14,229 @@ import toast from "react-hot-toast";
 import "leaflet/dist/leaflet.css";
 import MapLegend from "@/src/components/map/MapLegend";
 import { set } from "zod";
-import Link from "next/dist/client/link";
+import Link from "next/link";
 
-type PinType = "shelter" | "estate" | "hospital" | "hazard";
+function EmergencySheetContent({
+  selectedPin,
+}: {
+  selectedPin: MapPin | null;
+}) {
+  if (!selectedPin) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-2xl bg-red-50 p-4">
+          <p className="text-sm font-semibold text-red-700">Emergency Active</p>
+          <p className="mt-2 text-sm leading-6 text-red-600">
+            Select an incident, shelter, or hospital on the map to view details
+            and emergency actions.
+          </p>
+        </div>
 
-type MapViewProps = {
-  mode?: "view" | "select-building";
+        <div className="grid grid-cols-2 gap-3">
+          <Link href="/emergency/select-affected-building">
+            <button className="w-full rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white">
+              Report Status
+            </button>
+          </Link>
+
+          <Link href="/emergency/resources">
+            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+              Resources
+            </button>
+          </Link>
+
+          <Link href="/alerts">
+            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+              View Alerts
+            </button>
+          </Link>
+
+          <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+            Request Help
+          </button>
+        </div>
+
+        <div className="rounded-2xl bg-gray-50 p-4">
+          <p className="text-sm font-semibold text-gray-900">Quick Guidance</p>
+          <ul className="mt-2 space-y-1 text-sm leading-6 text-gray-600">
+            <li>• Confirm whether you are safe.</li>
+            <li>• Check nearest shelter and hospital.</li>
+            <li>• Follow official instructions first.</li>
+          </ul>
+        </div>
+      </div>
+    );
+  }
+
+  if (selectedPin.type === "estate") {
+    return (
+      <div className="space-y-4">
+        <div>
+          <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-medium text-red-700">
+            Incident
+          </span>
+
+          <h2 className="mt-3 text-xl font-bold text-gray-900">
+            {selectedPin.name}
+          </h2>
+          <p className="mt-2 text-sm text-gray-600">
+            {selectedPin.description}
+          </p>
+        </div>
+
+        <div className="space-y-2 rounded-2xl bg-gray-50 p-4">
+          <InfoRow label="District" value={selectedPin.district || "N/A"} />
+          <InfoRow label="Severity" value={selectedPin.riskLevel || "High"} />
+          <InfoRow label="Status" value="Active" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Link href={`/buildings/${selectedPin.buildingId}/emergency-status`}>
+            <button className="w-full rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white">
+              Report Status
+            </button>
+          </Link>
+
+          <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+            Request Help
+          </button>
+
+          <Link href="/emergency/resources">
+            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+              Resources
+            </button>
+          </Link>
+
+          <Link href="/alerts">
+            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+              Updates
+            </button>
+          </Link>
+        </div>
+
+        <div className="rounded-2xl bg-red-50 p-4">
+          <p className="text-sm font-semibold text-red-700">Safety Note</p>
+          <p className="mt-2 text-sm leading-6 text-red-600">
+            Stay away from the affected area and follow official instructions.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (selectedPin.type === "shelter") {
+    return (
+      <div className="space-y-4">
+        <div>
+          <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700">
+            Shelter
+          </span>
+
+          <h2 className="mt-3 text-xl font-bold text-gray-900">
+            {selectedPin.name}
+          </h2>
+          <p className="mt-2 text-sm text-gray-600">
+            {selectedPin.description}
+          </p>
+        </div>
+
+        <div className="space-y-2 rounded-2xl bg-gray-50 p-4">
+          <InfoRow label="District" value={selectedPin.district || "N/A"} />
+          <InfoRow label="Status" value="Open" />
+          <InfoRow
+            label="Supplies"
+            value={selectedPin.remainingSupplies || "Unknown"}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <button className="w-full rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white">
+            Navigate
+          </button>
+
+          <Link href="/emergency/status">
+            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+              Report Arrival
+            </button>
+          </Link>
+
+          <Link href="/emergency/resources">
+            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+              Offer Supplies
+            </button>
+          </Link>
+
+          <Link href="/emergency/resources">
+            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+              View Needs
+            </button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (selectedPin.type === "hospital") {
+    return (
+      <div className="space-y-4">
+        <div>
+          <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
+            Medical Point
+          </span>
+
+          <h2 className="mt-3 text-xl font-bold text-gray-900">
+            {selectedPin.name}
+          </h2>
+          <p className="mt-2 text-sm text-gray-600">
+            {selectedPin.description}
+          </p>
+        </div>
+
+        <div className="space-y-2 rounded-2xl bg-gray-50 p-4">
+          <InfoRow label="District" value={selectedPin.district || "N/A"} />
+          <InfoRow label="Type" value="Hospital / Aid Point" />
+          <InfoRow label="Status" value="Available" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <button className="w-full rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white">
+            Navigate
+          </button>
+
+          <Link href="/emergency/status">
+            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+              Report Medical Need
+            </button>
+          </Link>
+
+          <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+            Call Facility
+          </button>
+
+          <Link href="/alerts">
+            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+              Related Updates
+            </button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-600">
+      Select an emergency point on the map.
+    </div>
+  );
+}
+export type PinType = "shelter" | "estate" | "hospital" | "hazard";
+
+export type MapViewProps = {
+  mode?: "view" | "select-building" | "emergency" | "select-affected-building";
   onSelectBuilding?: (building: MapPin) => void;
 };
 
-type MapPin = {
+export type MapPin = {
   id: number;
   type: PinType;
   name: string;
@@ -68,15 +281,6 @@ const markerIcons = {
 
 const mockPins: MapPin[] = [
   {
-    id: 1,
-    type: "shelter",
-    name: "Tai Po Community Hall Shelter",
-    position: [22.4478, 114.1685],
-    description: "Temporary shelter for nearby residents.",
-    district: "Tai Po",
-    remainingSupplies: "Water: Medium, Food: Low",
-  },
-  {
     id: 2,
     type: "estate",
     name: "Tai Po Estate",
@@ -106,22 +310,35 @@ const mockPins: MapPin[] = [
     riskLevel: "Low",
     buildingId: 3,
   },
+];
+
+const emergencyPins: MapPin[] = [
   {
-    id: 5,
+    id: 1001,
+    type: "shelter",
+    name: "Tai Po Temporary Shelter",
+    position: [22.4478, 114.1685],
+    description: "Temporary shelter point.",
+    district: "Tai Po",
+    remainingSupplies: "Water: Medium, Food: Low",
+  },
+  {
+    id: 1002,
     type: "hospital",
     name: "Alice Ho Miu Ling Nethersole Hospital",
     position: [22.4586, 114.1743],
-    description: "Nearby hospital and emergency support point.",
+    description: "Nearby hospital.",
     district: "Tai Po",
   },
   {
-    id: 6,
-    type: "hazard",
-    name: "Blocked Fire Exit Report",
-    position: [22.4522, 114.1627],
-    description: "Recent user-submitted fire safety issue.",
+    id: 1003,
+    type: "estate",
+    name: "Fu Heng Estate",
+    position: [22.4568, 114.1692],
+    description: "Nearby public estate.",
     district: "Tai Po",
     riskLevel: "Medium",
+    buildingId: 2,
   },
 ];
 
@@ -348,7 +565,7 @@ export default function MapView({
   }
 
   function handlePinClick(pin: MapPin) {
-    if (mode === "select-building") {
+    if (mode === "select-building" || mode === "select-affected-building") {
       if (pin.type !== "estate") {
         toast.error("Please select a building.");
         return;
@@ -388,6 +605,22 @@ export default function MapView({
     };
   }, []);
 
+  const visiblePins = useMemo(() => {
+    if (mode === "select-building") {
+      return mockPins.filter((pin) => pin.type === "estate");
+    }
+
+    if (mode === "select-affected-building") {
+      return emergencyPins.filter((pin) => pin.type === "estate");
+    }
+
+    if (mode === "emergency") {
+      return emergencyPins;
+    }
+
+    return searchablePins;
+  }, [mode, searchablePins]);
+
   const sheetTitle = activeCategory
     ? `Nearest ${activeCategory}s`
     : selectedPin
@@ -397,7 +630,7 @@ export default function MapView({
   return (
     <div className="fixed inset-0 h-[100dvh] overflow-hidden bg-white overscroll-none">
       {/* Top search bar */}
-      {mode === "view" && (
+      {mode !== "select-building" && (
         <div>
           <div className="absolute left-4 right-4 z-[1000] top-[max(1rem,env(safe-area-inset-top))]">
             <div className="flex items-center gap-3 rounded-full bg-white px-4 py-3 shadow-lg">
@@ -443,6 +676,15 @@ export default function MapView({
         </div>
       )}
 
+      {mode === "emergency" && (
+        <div className="absolute left-4 right-4 top-20 z-[1100]">
+          <div className="rounded-2xl bg-red-600 px-4 py-3 text-sm font-medium text-white shadow-lg">
+            Emergency Mode Active · Shelters, hospitals, and incident points are
+            prioritized.
+          </div>
+        </div>
+      )}
+
       {/* Legend */}
       {sheetTop > 45 && (
         <div
@@ -468,7 +710,7 @@ export default function MapView({
           url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
         />
 
-        {searchablePins.map((pin) => (
+        {visiblePins.map((pin) => (
           <Marker
             key={pin.id}
             position={pin.position}
@@ -515,8 +757,7 @@ export default function MapView({
       </MapContainer>
 
       {/* Bottom sheet */}
-
-      {mode === "view" && (
+      {mode !== "select-building" && (
         <div
           className={`absolute bottom-0 left-0 right-0 z-[1000] rounded-t-3xl bg-white shadow-2xl ${
             isDragging ? "" : "transition-all duration-300"
@@ -537,7 +778,7 @@ export default function MapView({
           <div className="flex items-center justify-between px-5 pb-3">
             <div>
               <h2 className="text-2xl font-bold text-gray-900">{sheetTitle}</h2>
-              {referenceLabel && (
+              {mode !== "emergency" && referenceLabel && (
                 <p className="mt-1 text-sm text-gray-500">
                   Based on: {referenceLabel}
                 </p>
@@ -549,8 +790,8 @@ export default function MapView({
               onClick={() => {
                 setActiveCategory(null);
                 setSelectedPin(null);
-                setReferenceLabel("");
                 setReferencePoint(null);
+                setReferenceLabel("");
                 setSheetTop(SHEET_TOPS.collapsed);
               }}
               className="rounded-full bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700"
@@ -566,70 +807,29 @@ export default function MapView({
               paddingBottom: `calc(${bottomNavHeight}px + 1rem + env(safe-area-inset-bottom))`,
             }}
           >
-            {activeCategory && referencePoint ? (
+            {mode === "emergency" ? (
+              <EmergencySheetContent selectedPin={selectedPin} />
+            ) : activeCategory && referencePoint ? (
               <div className="space-y-4">
                 {nearestResults.length === 0 ? (
                   <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
-                    No nearby results found.
+                    No nearby {activeCategory}s found.
                   </div>
                 ) : (
-                  nearestResults.map((item) => (
+                  nearestResults.map((pin) => (
                     <div
-                      key={item.id}
-                      className="w-full rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-sm"
+                      key={pin.id}
+                      className="flex cursor-pointer items-center gap-4 rounded-xl border border-gray-200 p-4 transition hover:bg-gray-50"
+                      onClick={() => handlePinClick(pin)}
                     >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedPin(item);
-                          setFlyToLocation(item.position);
-                        }}
-                        className="block w-full text-left"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-base font-semibold text-gray-900">
-                              {item.name}
-                            </p>
-                            <p className="mt-1 text-sm text-gray-500">
-                              {item.district || "Unknown district"}
-                            </p>
-                          </div>
-
-                          <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-                            {item.distanceKm.toFixed(2)} km
-                          </span>
-                        </div>
-
-                        {item.type === "shelter" && (
-                          <p className="mt-3 text-sm text-gray-600">
-                            Supplies: {item.remainingSupplies || "Unknown"}
-                          </p>
-                        )}
-
-                        {item.type === "estate" && (
-                          <p className="mt-3 text-sm text-gray-600">
-                            Risk level: {item.riskLevel || "Unknown"}
-                          </p>
-                        )}
-                      </button>
-                      {item.buildingId && (
-                        <div className="flex gap-3 mt-3">
-                          <Link
-                            href={`/buildings/${item.buildingId}/issues`}
-                            className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800 bg-black text-white"
-                          >
-                            Issue
-                          </Link>
-
-                          <Link
-                            href={`/buildings/${item.buildingId}/forum`}
-                            className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800"
-                          >
-                            Forum
-                          </Link>
-                        </div>
-                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-gray-900">
+                          {pin.name}
+                        </p>
+                        <p className="mt-1 truncate text-sm text-gray-500">
+                          {pin.district} · {pin.distanceKm.toFixed(2)} km
+                        </p>
+                      </div>
                     </div>
                   ))
                 )}

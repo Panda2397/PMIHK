@@ -20,7 +20,6 @@ export default function MapLegend() {
           <LegendItem color="bg-blue-500" label="Estate" />
           <LegendItem color="bg-green-500" label="Shelter" />
           <LegendItem color="bg-red-500" label="Hospital" />
-          <LegendItem color="bg-yellow-500" label="Hazard" />
         </div>
       )}
     </div>
