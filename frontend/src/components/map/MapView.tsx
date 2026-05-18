@@ -13,7 +13,6 @@ import L from "leaflet";
 import toast from "react-hot-toast";
 import "leaflet/dist/leaflet.css";
 import MapLegend from "@/src/components/map/MapLegend";
-import { set } from "zod";
 import Link from "next/link";
 
 function EmergencySheetContent({
@@ -236,6 +235,11 @@ export type MapViewProps = {
   onSelectBuilding?: (building: MapPin) => void;
 };
 
+type BuildingBlock = {
+  id: number;
+  name: string;
+};
+
 export type MapPin = {
   id: number;
   type: PinType;
@@ -247,6 +251,7 @@ export type MapPin = {
   remainingSupplies?: string;
 
   buildingId?: number;
+  blocks?: BuildingBlock[];
 };
 
 type LatLngTuple = [number, number];
@@ -278,8 +283,7 @@ const markerIcons = {
   hospital: createMarkerIcon("red"),
   hazard: createMarkerIcon("yellow"),
 };
-
-const mockPins: MapPin[] = [
+const fallbackEstatePins: MapPin[] = [
   {
     id: 2,
     type: "estate",
@@ -404,22 +408,16 @@ export default function MapView({
   const sheetContentRef = useRef<HTMLDivElement | null>(null);
 
   const [bottomNavHeight, setBottomNavHeight] = useState(96);
+  const [estatePins, setEstatePins] = useState<MapPin[]>(fallbackEstatePins);
+
+  const [isLoadingBuildings, setIsLoadingBuildings] = useState(false);
 
   const center: LatLngTuple = [22.4507, 114.1648];
-
-  const searchablePins = useMemo(() => {
-    return mockPins.filter((pin) => {
-      return (
-        pin.name.toLowerCase().includes(search.toLowerCase()) ||
-        (pin.district || "").toLowerCase().includes(search.toLowerCase())
-      );
-    });
-  }, [search]);
 
   const nearestResults = useMemo(() => {
     if (!activeCategory || !referencePoint) return [];
 
-    return mockPins
+    return estatePins
       .filter((pin) => pin.type === activeCategory)
       .map((pin) => ({
         ...pin,
@@ -589,6 +587,60 @@ export default function MapView({
     }
   }
 
+  const searchablePins = useMemo(() => {
+    const q = search.toLowerCase().trim();
+
+    return estatePins.filter((pin) => {
+      return (
+        pin.name.toLowerCase().includes(q) ||
+        (pin.district || "").toLowerCase().includes(q) ||
+        (pin.blocks || []).some((block) => block.name.toLowerCase().includes(q))
+      );
+    });
+  }, [estatePins, search]);
+
+  useEffect(() => {
+    const shouldFetchBuildings = mode === "view" || mode === "select-building";
+
+    if (!shouldFetchBuildings) return;
+
+    async function fetchBuildings() {
+      try {
+        setIsLoadingBuildings(true);
+
+        const res = await fetch("http://127.0.0.1:8000/api/v1/buildings/map");
+
+        if (!res.ok) {
+          throw new Error("Failed to fetch buildings");
+        }
+
+        const data = await res.json();
+
+        const mappedPins: MapPin[] = data.items.map((item: any) => ({
+          id: item.id,
+          buildingId: item.id,
+          type: "estate",
+          name: item.name,
+          position: item.position,
+          district: item.district,
+          description: `${item.estateType || "Estate"} · ${
+            item.numberOfBlocks ?? "Unknown"
+          } blocks`,
+          riskLevel: item.riskLevel || "Unknown",
+        }));
+
+        setEstatePins(mappedPins);
+      } catch (error) {
+        console.error(error);
+        toast.error("Failed to load building data.");
+      } finally {
+        setIsLoadingBuildings(false);
+      }
+    }
+
+    fetchBuildings();
+  }, [mode]);
+
   useEffect(() => {
     function updateBottomNavHeight() {
       const nav = document.getElementById("mobile-bottom-nav");
@@ -607,7 +659,7 @@ export default function MapView({
 
   const visiblePins = useMemo(() => {
     if (mode === "select-building") {
-      return mockPins.filter((pin) => pin.type === "estate");
+      return estatePins.filter((pin) => pin.type === "estate");
     }
 
     if (mode === "select-affected-building") {
