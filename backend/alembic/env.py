@@ -9,6 +9,9 @@ from app.core.database import Base
 from app.models.user import User
 from app.models.building import Building
 from app.models.building_block import BuildingBlock
+from app.models.issue import Issue
+from app.models.forum import ForumPost
+
 import os
 from dotenv import load_dotenv
 

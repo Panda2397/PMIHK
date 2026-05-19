@@ -408,11 +408,27 @@ export default function MapView({
   const sheetContentRef = useRef<HTMLDivElement | null>(null);
 
   const [bottomNavHeight, setBottomNavHeight] = useState(96);
-  const [estatePins, setEstatePins] = useState<MapPin[]>(fallbackEstatePins);
+  const [estatePins, setEstatePins] = useState<MapPin[]>([]);
 
   const [isLoadingBuildings, setIsLoadingBuildings] = useState(false);
 
+  const [showBlocksModal, setShowBlocksModal] = useState(false);
+
   const center: LatLngTuple = [22.4507, 114.1648];
+
+  const [mapKey, setMapKey] = useState(0);
+
+  useEffect(() => {
+    const handlePageShow = () => {
+      setMapKey((prev) => prev + 1);
+    };
+
+    window.addEventListener("pageshow", handlePageShow);
+
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, []);
 
   const nearestResults = useMemo(() => {
     if (!activeCategory || !referencePoint) return [];
@@ -587,6 +603,34 @@ export default function MapView({
     }
   }
 
+  function MapResizeFix() {
+    const map = useMap();
+
+    useEffect(() => {
+      const fix = () => {
+        requestAnimationFrame(() => {
+          map.invalidateSize();
+        });
+
+        setTimeout(() => {
+          map.invalidateSize();
+        }, 300);
+      };
+
+      fix();
+
+      window.addEventListener("resize", fix);
+      window.addEventListener("pageshow", fix);
+
+      return () => {
+        window.removeEventListener("resize", fix);
+        window.removeEventListener("pageshow", fix);
+      };
+    }, [map]);
+
+    return null;
+  }
+
   const searchablePins = useMemo(() => {
     const q = search.toLowerCase().trim();
 
@@ -627,6 +671,7 @@ export default function MapView({
             item.numberOfBlocks ?? "Unknown"
           } blocks`,
           riskLevel: item.riskLevel || "Unknown",
+          blocks: item.blocks || [],
         }));
 
         setEstatePins(mappedPins);
@@ -639,6 +684,12 @@ export default function MapView({
     }
 
     fetchBuildings();
+
+    window.addEventListener("pageshow", fetchBuildings);
+
+    return () => {
+      window.removeEventListener("pageshow", fetchBuildings);
+    };
   }, [mode]);
 
   useEffect(() => {
@@ -680,7 +731,7 @@ export default function MapView({
       : "Nearby Information";
 
   return (
-    <div className="fixed inset-0 h-[100dvh] overflow-hidden bg-white overscroll-none">
+    <div className="fixed inset-0 h-screen min-h-[100dvh] overflow-hidden bg-white overscroll-none">
       {/* Top search bar */}
       {mode !== "select-building" && (
         <div>
@@ -705,7 +756,8 @@ export default function MapView({
               </button>
             </div>
           </div>
-          /* Category chips */
+
+          {/* Category chips */}
           <div className="absolute left-4 right-4 top-20 z-[1000] overflow-x-auto">
             <div className="flex gap-2 pb-1">
               <Chip
@@ -757,6 +809,7 @@ export default function MapView({
         className="absolute inset-0 z-0"
       >
         <MapController flyToLocation={flyToLocation} />
+        <MapResizeFix />
         <TileLayer
           attribution="&copy; OpenStreetMap & Carto"
           url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
@@ -887,12 +940,87 @@ export default function MapView({
                 )}
               </div>
             ) : selectedPin ? (
-              <PinDetailCard pin={selectedPin} />
+              <PinDetailCard
+                pin={selectedPin}
+                onViewBlocks={() => setShowBlocksModal(true)}
+              />
             ) : (
               <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
                 Select a category or tap a pin on the map.
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {showBlocksModal && selectedPin?.blocks && (
+        <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/40 px-4">
+          {/* overlay */}
+          <div
+            className="absolute inset-0"
+            onClick={() => setShowBlocksModal(false)}
+          />
+
+          {/* modal */}
+          <div className="relative z-[2001] w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-500">
+                  Building Blocks
+                </p>
+
+                <h2 className="mt-1 text-2xl font-bold text-gray-900">
+                  {selectedPin.name}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowBlocksModal(false)}
+                className="rounded-full bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-5 max-h-[60vh] overflow-y-auto space-y-3">
+              {selectedPin.blocks.map((block) => (
+                <div
+                  key={block.id}
+                  className="rounded-2xl border border-gray-200 bg-white p-4"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-base font-semibold text-gray-900">
+                        {block.name}
+                      </p>
+
+                      <p className="mt-1 text-sm text-gray-500">
+                        View reports and discussions for this block
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <Link
+                      href={`/buildings/${selectedPin.buildingId}/blocks/${block.id}/issues`}
+                      onClick={() => setShowBlocksModal(false)}
+                      className="rounded-xl px-4 py-3 text-center text-sm font-semibold "
+                    >
+                      ⚠️
+                    </Link>
+
+                    <Link
+                      href={`/buildings/${selectedPin.buildingId}/blocks/${block.id}/forum`}
+                      onClick={() => setShowBlocksModal(false)}
+                      className="rounded-xl border border-gray-300 px-4 py-3 text-center text-sm font-semibold hover:bg-gray-100"
+                    >
+                      🗫
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -921,7 +1049,13 @@ function Chip({
   );
 }
 
-function PinDetailCard({ pin }: { pin: MapPin }) {
+function PinDetailCard({
+  pin,
+  onViewBlocks,
+}: {
+  pin: MapPin;
+  onViewBlocks: () => void;
+}) {
   return (
     <div className="space-y-4">
       <div>
@@ -944,7 +1078,19 @@ function PinDetailCard({ pin }: { pin: MapPin }) {
         )}
 
         {(pin.type === "estate" || pin.type === "hazard") && (
-          <InfoRow label="Risk Level" value={pin.riskLevel || "Unknown"} />
+          <div>
+            <InfoRow label="Risk Level" value={pin.riskLevel || "Unknown"} />
+
+            {pin.blocks && pin.blocks.length > 0 && (
+              <button
+                type="button"
+                onClick={onViewBlocks}
+                className="mt-3 w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800 transition hover:bg-gray-100"
+              >
+                View All Blocks ({pin.blocks.length})
+              </button>
+            )}
+          </div>
         )}
       </div>
 

@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 from app.api.v1.endpoints import auth
 from app.api.v1.endpoints import buildings
+from app.api.v1.endpoints import blocks
 
 
 
@@ -10,4 +11,9 @@ api_router.include_router(
     buildings.router,
     prefix="/buildings",
     tags=["Buildings"],
+)
+
+api_router.include_router(
+    blocks.router,
+    tags=["Blocks"],
 )
