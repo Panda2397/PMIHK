@@ -5,12 +5,12 @@ from app.core.jwt import create_access_token
 from app.core.database import get_db
 from app.core.security import hash_password, verify_password
 from app.models.user import User
-from app.schemas.auth import RegisterRequest, LoginRequest, AuthResponse
+from app.schemas.auth import RegisterRequest, LoginRequest, AuthResponse, UserResponse, RegisterResponse
 
 router = APIRouter()
 
 
-@router.post("/register", response_model=AuthResponse)
+@router.post("/register", response_model=RegisterResponse)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     if not payload.phone.isdigit():
         raise HTTPException(
@@ -47,9 +47,10 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     return {
         "message": "Register successful",
         "user": {
-            "fullName": payload.fullName,
-            "email": payload.email,
-            "phone": payload.phone,
+            "id": new_user.id,
+            "fullName": new_user.full_name,
+            "email": new_user.email,
+            "role": new_user.role,
         },
     }
 
@@ -76,7 +77,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     
 
     token = create_access_token({
-        "user_id": user.id,
+        "sub": str(user.id),
         "email": user.email,
         "role": user.role
     })

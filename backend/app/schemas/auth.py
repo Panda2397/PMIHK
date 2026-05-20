@@ -23,3 +23,7 @@ class UserResponse(BaseModel):
     fullName: str
     email: str
     role: str
+
+class RegisterResponse(BaseModel):
+    message: str
+    user: UserResponse

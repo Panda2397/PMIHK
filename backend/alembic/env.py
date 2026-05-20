@@ -11,6 +11,8 @@ from app.models.building import Building
 from app.models.building_block import BuildingBlock
 from app.models.issue import Issue
 from app.models.forum import ForumPost
+from app.models.forum_reply import ForumReply
+from app.models.forum_reaction import ForumPostReaction, ForumReplyReaction
 
 import os
 from dotenv import load_dotenv

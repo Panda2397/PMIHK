@@ -603,34 +603,6 @@ export default function MapView({
     }
   }
 
-  function MapResizeFix() {
-    const map = useMap();
-
-    useEffect(() => {
-      const fix = () => {
-        requestAnimationFrame(() => {
-          map.invalidateSize();
-        });
-
-        setTimeout(() => {
-          map.invalidateSize();
-        }, 300);
-      };
-
-      fix();
-
-      window.addEventListener("resize", fix);
-      window.addEventListener("pageshow", fix);
-
-      return () => {
-        window.removeEventListener("resize", fix);
-        window.removeEventListener("pageshow", fix);
-      };
-    }, [map]);
-
-    return null;
-  }
-
   const searchablePins = useMemo(() => {
     const q = search.toLowerCase().trim();
 
@@ -809,7 +781,6 @@ export default function MapView({
         className="absolute inset-0 z-0"
       >
         <MapController flyToLocation={flyToLocation} />
-        <MapResizeFix />
         <TileLayer
           attribution="&copy; OpenStreetMap & Carto"
           url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"

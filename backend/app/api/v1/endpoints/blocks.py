@@ -8,6 +8,14 @@ from app.models.issue import Issue
 from app.models.forum import ForumPost
 from app.schemas.issue import IssueCreate
 from app.schemas.forum import ForumPostCreate
+from app.core.dependencies import get_current_user
+from app.models.user import User
+from app.models.forum_reply import ForumReply
+from app.schemas.forum_reply import ForumReplyCreate
+from app.core.dependencies import get_current_user
+from app.models.user import User
+from app.models.forum_reaction import ForumPostReaction, ForumReplyReaction
+from app.schemas.forum_reaction import ForumReactionRequest
 
 router = APIRouter()
 
@@ -186,9 +194,13 @@ def get_block_forum_posts(
 ):
     get_block_or_404(db, building_id, block_id)
 
-    query = db.query(ForumPost).filter(
-        ForumPost.building_id == building_id,
-        ForumPost.block_id == block_id,
+    query = (
+        db.query(ForumPost, User)
+        .join(User, ForumPost.user_id == User.id)
+        .filter(
+            ForumPost.building_id == building_id,
+            ForumPost.block_id == block_id,
+        )
     )
 
     if post_type:
@@ -209,13 +221,15 @@ def get_block_forum_posts(
                 "id": post.id,
                 "buildingId": post.building_id,
                 "blockId": post.block_id,
+                "authorId": post.user_id,
+                "authorName": user.full_name if not post.is_anonymous else "Resident",
                 "title": post.title,
                 "content": post.content,
                 "postType": post.post_type,
                 "isAnonymous": post.is_anonymous,
                 "createdAt": post.created_at,
             }
-            for post in posts
+            for post, user in posts
         ],
         "page": page,
         "pageSize": page_size,
@@ -229,11 +243,12 @@ def create_block_forum_post(
     block_id: int,
     payload: ForumPostCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     get_block_or_404(db, building_id, block_id)
 
     # TEMP until auth is connected
-    current_user_id = 1
+    current_user_id = current_user.id
 
     post = ForumPost(
         building_id=building_id,
@@ -257,4 +272,326 @@ def create_block_forum_post(
             "blockId": post.block_id,
             "title": post.title,
         },
+    }
+
+@router.get("/buildings/{building_id}/blocks/{block_id}/forum/{post_id}")
+def get_block_forum_post_detail(
+    building_id: int,
+    block_id: int,
+    post_id: int,
+    db: Session = Depends(get_db),
+):
+    get_block_or_404(db, building_id, block_id)
+
+    result = (
+        db.query(ForumPost, User, Building, BuildingBlock)
+        .join(User, ForumPost.user_id == User.id)
+        .join(Building, ForumPost.building_id == Building.id)
+        .join(BuildingBlock, ForumPost.block_id == BuildingBlock.id)
+        .filter(
+            ForumPost.id == post_id,
+            ForumPost.building_id == building_id,
+            ForumPost.block_id == block_id,
+        )
+        .first()
+    )
+
+    if not result:
+        raise HTTPException(status_code=404, detail="Forum post not found")
+
+    post, user, building, block = result
+
+    reply_rows = (
+        db.query(ForumReply, User)
+        .join(User, ForumReply.user_id == User.id)
+        .filter(ForumReply.post_id == post.id)
+        .order_by(ForumReply.created_at.asc())
+        .all()
+    )
+
+    flat_replies = [
+    {
+        "id": reply.id,
+        "parentReplyId": reply.parent_reply_id,
+        "content": reply.content,
+        "likeCount": reply.like_count,
+        "dislikeCount": reply.dislike_count,
+        "createdAt": reply.created_at,
+        "author": {
+            "id": user.id,
+            "name": user.full_name,
+        },
+        "children": [],
+    }
+    for reply, user in reply_rows
+]
+
+    reply_map = {reply["id"]: reply for reply in flat_replies}
+    root_replies = []
+
+    for reply in flat_replies:
+        parent_id = reply["parentReplyId"]
+
+        if parent_id and parent_id in reply_map:
+            reply_map[parent_id]["children"].append(reply)
+        else:
+            root_replies.append(reply)
+
+    return {
+        "id": post.id,
+        "buildingId": post.building_id,
+        "blockId": post.block_id,
+        "title": post.title,
+        "content": post.content,
+        "postType": post.post_type,
+        "isAnonymous": post.is_anonymous,
+        "isPinned": False,
+        "likeCount": post.like_count,
+        "dislikeCount": post.dislike_count,
+        "replyCount": len(flat_replies),
+        "createdAt": post.created_at,
+        "updatedAt": post.created_at,
+        "author": {
+            "id": user.id,
+            "name": "Anonymous" if post.is_anonymous else user.full_name,
+        },
+        "building": {
+            "id": building.id,
+            "name": building.name_en,
+        },
+        "block": {
+            "id": block.id,
+            "name": block.name_en,
+        },
+        "replyCount": len(flat_replies),
+        "replies": root_replies,
+    }
+
+@router.post("/buildings/{building_id}/blocks/{block_id}/forum/{post_id}/replies")
+def create_forum_reply(
+    building_id: int,
+    block_id: int,
+    post_id: int,
+    payload: ForumReplyCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    get_block_or_404(db, building_id, block_id)
+
+    post = (
+        db.query(ForumPost)
+        .filter(
+            ForumPost.id == post_id,
+            ForumPost.building_id == building_id,
+            ForumPost.block_id == block_id,
+        )
+        .first()
+    )
+
+    if not post:
+        raise HTTPException(status_code=404, detail="Forum post not found")
+
+    if payload.parentReplyId:
+        parent_reply = (
+            db.query(ForumReply)
+            .filter(
+                ForumReply.id == payload.parentReplyId,
+                ForumReply.post_id == post_id,
+            )
+            .first()
+        )
+
+        if not parent_reply:
+            raise HTTPException(status_code=404, detail="Parent reply not found")
+
+    reply = ForumReply(
+        post_id=post_id,
+        user_id=current_user.id,
+        parent_reply_id=payload.parentReplyId,
+        content=payload.content,
+    )
+
+    db.add(reply)
+    db.commit()
+    db.refresh(reply)
+
+    return {
+        "message": "Reply created",
+        "reply": {
+            "id": reply.id,
+            "postId": reply.post_id,
+            "parentReplyId": reply.parent_reply_id,
+            "content": reply.content,
+            "createdAt": reply.created_at,
+            "author": {
+                "id": current_user.id,
+                "name": current_user.full_name,
+            },
+        },
+    }
+
+@router.post("/buildings/{building_id}/blocks/{block_id}/forum/{post_id}/reaction")
+def react_to_forum_post(
+    building_id: int,
+    block_id: int,
+    post_id: int,
+    payload: ForumReactionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    post = (
+        db.query(ForumPost)
+        .filter(
+            ForumPost.id == post_id,
+            ForumPost.building_id == building_id,
+            ForumPost.block_id == block_id,
+        )
+        .first()
+    )
+
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    existing = (
+        db.query(ForumPostReaction)
+        .filter(
+            ForumPostReaction.post_id == post_id,
+            ForumPostReaction.user_id == current_user.id,
+        )
+        .first()
+    )
+
+    old_value = existing.value if existing else None
+    new_value = payload.reaction
+
+    # clicked same reaction again = cancel
+    if old_value == new_value:
+        new_value = None
+
+    # remove old count
+    if old_value == 1:
+        post.like_count -= 1
+    elif old_value == -1:
+        post.dislike_count -= 1
+
+    # add new count
+    if new_value == 1:
+        post.like_count += 1
+    elif new_value == -1:
+        post.dislike_count += 1
+
+    post.like_count = max(post.like_count, 0)
+    post.dislike_count = max(post.dislike_count, 0)
+
+    if new_value is None:
+        if existing:
+            db.delete(existing)
+    else:
+        if existing:
+            existing.value = new_value
+        else:
+            db.add(
+                ForumPostReaction(
+                    post_id=post_id,
+                    user_id=current_user.id,
+                    value=new_value,
+                )
+            )
+
+    db.commit()
+    db.refresh(post)
+
+    return {
+        "postId": post.id,
+        "likeCount": post.like_count,
+        "dislikeCount": post.dislike_count,
+        "myReaction": new_value,
+    }
+
+@router.post("/buildings/{building_id}/blocks/{block_id}/forum/{post_id}/replies/{reply_id}/reaction")
+def react_to_forum_reply(
+    building_id: int,
+    block_id: int,
+    post_id: int,
+    reply_id: int,
+    payload: ForumReactionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    post = (
+        db.query(ForumPost)
+        .filter(
+            ForumPost.id == post_id,
+            ForumPost.building_id == building_id,
+            ForumPost.block_id == block_id,
+        )
+        .first()
+    )
+
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    reply = (
+        db.query(ForumReply)
+        .filter(
+            ForumReply.id == reply_id,
+            ForumReply.post_id == post_id,
+        )
+        .first()
+    )
+
+    if not reply:
+        raise HTTPException(status_code=404, detail="Reply not found")
+
+    existing = (
+        db.query(ForumReplyReaction)
+        .filter(
+            ForumReplyReaction.reply_id == reply_id,
+            ForumReplyReaction.user_id == current_user.id,
+        )
+        .first()
+    )
+
+    old_value = existing.value if existing else None
+    new_value = payload.reaction
+
+    if new_value == old_value:
+        new_value = None
+
+    if old_value == 1:
+        reply.like_count -= 1
+    elif old_value == -1:
+        reply.dislike_count -= 1
+
+    if new_value == 1:
+        reply.like_count += 1
+    elif new_value == -1:
+        reply.dislike_count += 1
+
+    reply.like_count = max(0, reply.like_count)
+    reply.dislike_count = max(0, reply.dislike_count)
+
+    if new_value is None:
+        if existing:
+            db.delete(existing)
+    else:
+        if existing:
+            existing.value = new_value
+        else:
+            db.add(
+                ForumReplyReaction(
+                    reply_id=reply_id,
+                    user_id=current_user.id,
+                    value=new_value,
+                )
+            )
+
+    db.commit()
+    db.refresh(reply)
+
+    return {
+        "replyId": reply.id,
+        "likeCount": reply.like_count,
+        "dislikeCount": reply.dislike_count,
+        "myReaction": new_value,
     }

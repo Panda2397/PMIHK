@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/src/lib/api";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -85,34 +86,29 @@ export default function NewBlockForumPostPage() {
     try {
       setIsSubmitting(true);
 
-      const response = await fetch(
+      const response = await api.post(
         `http://127.0.0.1:8000/api/v1/buildings/${buildingId}/blocks/${blockId}/forum`,
         {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            // Later:
-            // Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            title: title.trim(),
-            content: content.trim(),
-            postType: category,
-            isAnonymous,
-          }),
+          title: title.trim(),
+          content: content.trim(),
+          postType: category,
+          isAnonymous,
         },
       );
 
-      if (!response.ok) {
+      if (response.status !== 200 && response.status !== 201) {
         throw new Error("Failed to create forum post");
       }
 
       toast.success("Forum post published.");
 
       router.push(`/buildings/${buildingId}/blocks/${blockId}/forum`);
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      toast.error("Failed to publish forum post.");
+
+      if (error.response?.status !== 401) {
+        toast.error("Failed to publish forum post.");
+      }
     } finally {
       setIsSubmitting(false);
     }
