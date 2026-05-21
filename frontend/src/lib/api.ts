@@ -2,15 +2,23 @@ import axios from "axios";
 import { useAuthStore } from "../store/useAuthStore";
 import { useUserStore } from "../store/useUserStore";
 import toast from "react-hot-toast";
+import { useRouter } from "next/router";
+
+function getBaseURL() {
+  if (typeof window === "undefined") {
+    return process.env.NEXT_PUBLIC_LAN_API;
+  }
+
+  return process.env.NEXT_PUBLIC_LAN_API;
+}
 
 export const api = axios.create({
-  baseURL:
-    process.env.NEXT_PUBLIC_API_BASE_URL || "http://192.168.0.225:8001/api/v1",
+  baseURL: getBaseURL(),
 });
 
 api.interceptors.request.use((config) => {
   const token = useAuthStore.getState().token;
-
+  console.log("API baseURL:", api.defaults.baseURL);
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

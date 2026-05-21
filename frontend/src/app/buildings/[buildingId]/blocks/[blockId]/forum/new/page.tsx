@@ -49,15 +49,15 @@ export default function NewBlockForumPostPage() {
   useEffect(() => {
     async function fetchBlock() {
       try {
-        const response = await fetch(
-          `http://127.0.0.1:8000/api/v1/buildings/${buildingId}/blocks/${blockId}`,
+        const response = await api.get(
+          `/buildings/${buildingId}/blocks/${blockId}`,
         );
 
-        if (!response.ok) {
+        if (!response.status || response.status >= 400) {
           throw new Error("Failed to fetch block");
         }
 
-        const blockData = await response.json();
+        const blockData = await response.data;
         setBlock(blockData);
       } catch (error) {
         console.error(error);
@@ -87,7 +87,7 @@ export default function NewBlockForumPostPage() {
       setIsSubmitting(true);
 
       const response = await api.post(
-        `http://127.0.0.1:8000/api/v1/buildings/${buildingId}/blocks/${blockId}/forum`,
+        `/buildings/${buildingId}/blocks/${blockId}/forum`,
         {
           title: title.trim(),
           content: content.trim(),

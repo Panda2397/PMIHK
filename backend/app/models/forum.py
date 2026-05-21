@@ -18,7 +18,7 @@ class ForumPost(Base):
     post_type = Column(String, default="discussion")
     is_anonymous = Column(Boolean, default=False)
 
-
+    image_url = Column(String, nullable=True)
 
     like_count = Column(
         Integer,

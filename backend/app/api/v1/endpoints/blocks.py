@@ -191,6 +191,7 @@ def get_block_forum_posts(
     page: int = 1,
     page_size: int = 20,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     get_block_or_404(db, building_id, block_id)
 
@@ -215,6 +216,14 @@ def get_block_forum_posts(
         .all()
     )
 
+    my_reaction = (
+        db.query(ForumPostReaction)
+        .filter(
+            ForumPostReaction.user_id == current_user.id,
+        )
+        .first()
+    )
+
     return {
         "items": [
             {
@@ -227,6 +236,9 @@ def get_block_forum_posts(
                 "content": post.content,
                 "postType": post.post_type,
                 "isAnonymous": post.is_anonymous,
+                "likeCount": post.like_count,
+                "dislikeCount": post.dislike_count,
+                "myReaction": my_reaction.value if my_reaction else 0,
                 "createdAt": post.created_at,
             }
             for post, user in posts
@@ -280,6 +292,7 @@ def get_block_forum_post_detail(
     block_id: int,
     post_id: int,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     get_block_or_404(db, building_id, block_id)
 
@@ -309,6 +322,29 @@ def get_block_forum_post_detail(
         .all()
     )
 
+    my_reaction = (
+        db.query(ForumPostReaction)
+        .filter(
+            ForumPostReaction.post_id == post.id,
+            ForumPostReaction.user_id == current_user.id,
+        )
+        .first()
+    )
+
+    reply_reactions = (
+        db.query(ForumReplyReaction)
+        .filter(
+            ForumReplyReaction.user_id == current_user.id,
+            ForumReplyReaction.reply_id.in_([reply.id for reply, user in reply_rows]),
+        )
+        .all()
+    )
+
+    reply_reaction_map = {
+        reaction.reply_id: reaction.value
+        for reaction in reply_reactions
+    }
+
     flat_replies = [
     {
         "id": reply.id,
@@ -316,6 +352,7 @@ def get_block_forum_post_detail(
         "content": reply.content,
         "likeCount": reply.like_count,
         "dislikeCount": reply.dislike_count,
+        "myReaction": reply_reaction_map.get(reply.id),
         "createdAt": reply.created_at,
         "author": {
             "id": user.id,
@@ -348,6 +385,7 @@ def get_block_forum_post_detail(
         "isPinned": False,
         "likeCount": post.like_count,
         "dislikeCount": post.dislike_count,
+        "myReaction": my_reaction.value if my_reaction else None,
         "replyCount": len(flat_replies),
         "createdAt": post.created_at,
         "updatedAt": post.created_at,

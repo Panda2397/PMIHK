@@ -14,6 +14,7 @@ import toast from "react-hot-toast";
 import "leaflet/dist/leaflet.css";
 import MapLegend from "@/src/components/map/MapLegend";
 import Link from "next/link";
+import { api } from "@/src/lib/api";
 
 function EmergencySheetContent({
   selectedPin,
@@ -385,9 +386,9 @@ export default function MapView({
   const [selectedPin, setSelectedPin] = useState<MapPin | null>(null);
   const [activeCategory, setActiveCategory] = useState<PinType | null>(null);
   const SHEET_TOPS = {
-    collapsed: 78,
+    collapsed: 75,
     mid: 50,
-    expanded: 18,
+    expanded: 15,
   };
 
   const [sheetTop, setSheetTop] = useState(SHEET_TOPS.collapsed);
@@ -590,6 +591,8 @@ export default function MapView({
     setSelectedPin(pin);
     setFlyToLocation(pin.position);
 
+    setSheetTop(SHEET_TOPS.expanded);
+
     if (waitingForEstateReference && pin.type === "estate") {
       setReferencePoint(pin.position);
       setReferenceLabel(pin.name);
@@ -624,13 +627,13 @@ export default function MapView({
       try {
         setIsLoadingBuildings(true);
 
-        const res = await fetch("http://127.0.0.1:8000/api/v1/buildings/map");
+        const res = await api.get("/buildings/map");
 
-        if (!res.ok) {
+        if (!res.status || res.status >= 400) {
           throw new Error("Failed to fetch buildings");
         }
 
-        const data = await res.json();
+        const data = await res.data;
 
         const mappedPins: MapPin[] = data.items.map((item: any) => ({
           id: item.id,

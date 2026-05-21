@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "next/navigation";
+import api from "@/src/lib/api";
+
+type ReactionValue = 1 | -1 | null;
 
 type ForumCategory =
   | "General"
@@ -10,85 +14,82 @@ type ForumCategory =
   | "Follow-up"
   | "Emergency Update";
 
+type BlockFilter = "all" | "building-wide" | number;
+type CategoryFilter = "all" | ForumCategory;
+type SortFilter = "latest" | "score" | "replies";
+
 type ForumPost = {
   id: number;
+  buildingId: number;
+  block: {
+    id: number;
+    name: string;
+  } | null;
   title: string;
   content: string;
   authorName: string;
   createdAt: string;
   updatedAt: string;
-  category: ForumCategory;
+  postType: ForumCategory;
   replyCount: number;
   likeCount: number;
+  dislikeCount: number;
+  myReaction: ReactionValue;
   isPinned?: boolean;
 };
 
-type CategoryFilter = "all" | ForumCategory;
-type SortFilter = "latest" | "replies" | "likes";
-
-const mockPosts: ForumPost[] = [
-  {
-    id: 201,
-    title: "Smoke door on 12/F is still left open often",
-    content:
-      "I noticed the smoke door near the lift lobby is still being kept open in the evening. Has anyone reported this recently?",
-    authorName: "Resident A",
-    createdAt: "2026-04-25T18:20:00",
-    updatedAt: "2026-04-27T10:10:00",
-    category: "Fire Safety",
-    replyCount: 8,
-    likeCount: 12,
-    isPinned: true,
-  },
-  {
-    id: 202,
-    title: "Any update on blocked corridor near Block B?",
-    content:
-      "There were boxes and unused items near the staircase last week. Does anyone know whether they have been cleared?",
-    authorName: "Resident B",
-    createdAt: "2026-04-24T09:00:00",
-    updatedAt: "2026-04-26T20:30:00",
-    category: "Follow-up",
-    replyCount: 5,
-    likeCount: 7,
-  },
-  {
-    id: 203,
-    title: "Fire drill notice for this month",
-    content:
-      "I heard there may be a fire drill this weekend. Has anyone seen an official notice in the lobby?",
-    authorName: "Resident C",
-    createdAt: "2026-04-23T13:45:00",
-    updatedAt: "2026-04-23T13:45:00",
-    category: "General",
-    replyCount: 3,
-    likeCount: 4,
-  },
-  {
-    id: 204,
-    title: "Ground floor extinguisher cabinet looks damaged",
-    content:
-      "The cabinet glass looks cracked. Not sure if it has already been reported through the issue page.",
-    authorName: "Resident D",
-    createdAt: "2026-04-22T08:10:00",
-    updatedAt: "2026-04-24T11:00:00",
-    category: "Building Facilities",
-    replyCount: 6,
-    likeCount: 9,
-  },
-];
-
 export default function BuildingForumPage() {
-  const buildingId = "1";
-  const buildingName = "Tai Po Estate";
+  const params = useParams();
+  const buildingId = Number(params.buildingId);
 
+  const buildingName = "Wang Tau Hom Estate";
+
+  const [posts, setPosts] = useState<ForumPost[]>([]);
   const [search, setSearch] = useState("");
+  const [blockFilter, setBlockFilter] = useState<BlockFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [sortFilter, setSortFilter] = useState<SortFilter>("latest");
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    async function fetchPosts() {
+      try {
+        setIsLoading(true);
+
+        const response = await api.get(`/buildings/${buildingId}/forum`);
+
+        setPosts(response.data.items);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    if (buildingId) {
+      fetchPosts();
+    }
+  }, [buildingId]);
+
+  const blocks = useMemo(() => {
+    const map = new Map<number, string>();
+
+    posts.forEach((post) => {
+      if (post.block) map.set(post.block.id, post.block.name);
+    });
+
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [posts]);
 
   const filteredPosts = useMemo(() => {
-    let next = mockPosts.filter((post) => {
-      if (categoryFilter !== "all" && post.category !== categoryFilter) {
+    let next = posts.filter((post) => {
+      if (blockFilter === "building-wide" && post.block !== null) return false;
+
+      if (typeof blockFilter === "number" && post.block?.id !== blockFilter) {
+        return false;
+      }
+
+      if (categoryFilter !== "all" && post.postType !== categoryFilter) {
         return false;
       }
 
@@ -99,7 +100,8 @@ export default function BuildingForumPage() {
         post.title.toLowerCase().includes(keyword) ||
         post.content.toLowerCase().includes(keyword) ||
         post.authorName.toLowerCase().includes(keyword) ||
-        post.category.toLowerCase().includes(keyword)
+        post.postType.toLowerCase().includes(keyword) ||
+        (post.block?.name.toLowerCase().includes(keyword) ?? false)
       );
     });
 
@@ -108,130 +110,160 @@ export default function BuildingForumPage() {
         return a.isPinned ? -1 : 1;
       }
 
-      if (sortFilter === "latest") {
-        return (
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-        );
+      if (sortFilter === "score") {
+        return b.likeCount - b.dislikeCount - (a.likeCount - a.dislikeCount);
       }
 
-      if (sortFilter === "replies") {
-        return b.replyCount - a.replyCount;
-      }
+      if (sortFilter === "replies") return b.replyCount - a.replyCount;
 
-      return b.likeCount - a.likeCount;
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     });
 
     return next;
-  }, [search, categoryFilter, sortFilter]);
+  }, [posts, search, blockFilter, categoryFilter, sortFilter]);
+
+  async function handleReactToPost(postId: number, reaction: ReactionValue) {
+    try {
+      const response = await api.post(
+        `/buildings/${buildingId}/forum/${postId}/reaction`,
+        { reaction },
+      );
+
+      setPosts((prev) =>
+        prev.map((post) =>
+          post.id === postId
+            ? {
+                ...post,
+                likeCount: response.data.likeCount,
+                dislikeCount: response.data.dislikeCount,
+                myReaction: response.data.myReaction,
+              }
+            : post,
+        ),
+      );
+    } catch (error) {
+      console.error(error);
+    }
+  }
 
   return (
-    <main className="min-h-screen bg-[#f8fafc] px-4 pb-24 pt-5 text-black">
+    <main className="min-h-screen bg-[#f8fafc] px-3 pb-32 pt-4 text-black sm:px-4">
       <div className="mx-auto max-w-6xl space-y-4">
-        <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-500">
+        <section className="rounded-3xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-gray-500 sm:text-sm">
                 Building Forum
               </p>
-              <h1 className="mt-1 text-3xl font-bold text-gray-900">
+
+              <h1 className="mt-1 text-2xl font-bold leading-tight text-gray-900 sm:text-3xl">
                 {buildingName}
               </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">
-                Discuss building-related safety concerns, share updates, ask
-                follow-up questions, and exchange community information tied to
-                this building.
+
+              <p className="mt-2 text-sm leading-6 text-gray-600">
+                Building-wide discussions and block-specific posts in one feed.
               </p>
             </div>
 
-            <div className="flex gap-3">
-              <Link href={`/buildings/${buildingId}/issues`}>
-                <button className="rounded-2xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100">
-                  View Issues
-                </button>
-              </Link>
-
-              <Link
-                href={`/buildings/${buildingId}/forum/new?buildingName=${encodeURIComponent(
-                  buildingName,
-                )}`}
-              >
-                <button className="rounded-2xl bg-black px-5 py-3 text-sm font-semibold text-white hover:bg-gray-800">
-                  New Post
-                </button>
-              </Link>
-            </div>
+            <Link href={`/buildings/${buildingId}/forum/new`}>
+              <button className="flex h-12 shrink-0 items-center justify-center rounded-2xl bg-black px-4 text-sm font-semibold text-white hover:bg-gray-800 sm:h-auto sm:px-5 sm:py-3">
+                New
+              </button>
+            </Link>
           </div>
 
-          <div className="mt-5 grid grid-cols-3 gap-3">
-            <StatCard label="Posts" value={String(mockPosts.length)} />
+          <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+            <StatCard label="Posts" value={String(posts.length)} />
             <StatCard
-              label="Pinned"
-              value={String(mockPosts.filter((p) => p.isPinned).length)}
+              label="Building"
+              value={String(posts.filter((p) => !p.block).length)}
             />
             <StatCard
-              label="Discussions"
-              value={String(
-                mockPosts.reduce((sum, post) => sum + post.replyCount, 0),
-              )}
+              label="Blocks"
+              value={String(posts.filter((p) => p.block).length)}
             />
           </div>
         </section>
 
         <section className="rounded-3xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <input
-              type="text"
-              placeholder="Search forum posts..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-black xl:max-w-sm"
+          <input
+            type="text"
+            placeholder="Search posts, blocks, categories..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-black"
+          />
+
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <FilterSelect
+              label="Block"
+              value={String(blockFilter)}
+              onChange={(value) => {
+                if (value === "all") setBlockFilter("all");
+                else if (value === "building-wide") {
+                  setBlockFilter("building-wide");
+                } else {
+                  setBlockFilter(Number(value));
+                }
+              }}
+              options={[
+                { label: "All", value: "all" },
+                { label: "Building-wide", value: "building-wide" },
+                ...blocks.map((block) => ({
+                  label: block.name,
+                  value: String(block.id),
+                })),
+              ]}
             />
 
-            <div className="flex flex-wrap gap-2">
-              <FilterSelect
-                label="Category"
-                value={categoryFilter}
-                onChange={(value) => setCategoryFilter(value as CategoryFilter)}
-                options={[
-                  { label: "All", value: "all" },
-                  { label: "General", value: "General" },
-                  { label: "Fire Safety", value: "Fire Safety" },
-                  {
-                    label: "Building Facilities",
-                    value: "Building Facilities",
-                  },
-                  { label: "Follow-up", value: "Follow-up" },
-                  { label: "Emergency Update", value: "Emergency Update" },
-                ]}
-              />
+            <FilterSelect
+              label="Category"
+              value={categoryFilter}
+              onChange={(value) => setCategoryFilter(value as CategoryFilter)}
+              options={[
+                { label: "All", value: "all" },
+                { label: "General", value: "General" },
+                { label: "Fire Safety", value: "Fire Safety" },
+                {
+                  label: "Building Facilities",
+                  value: "Building Facilities",
+                },
+                { label: "Follow-up", value: "Follow-up" },
+                { label: "Emergency Update", value: "Emergency Update" },
+              ]}
+            />
 
-              <FilterSelect
-                label="Sort"
-                value={sortFilter}
-                onChange={(value) => setSortFilter(value as SortFilter)}
-                options={[
-                  { label: "Latest", value: "latest" },
-                  { label: "Most replies", value: "replies" },
-                  { label: "Most likes", value: "likes" },
-                ]}
-              />
-            </div>
+            <FilterSelect
+              label="Sort"
+              value={sortFilter}
+              onChange={(value) => setSortFilter(value as SortFilter)}
+              options={[
+                { label: "Latest", value: "latest" },
+                { label: "Top", value: "score" },
+                { label: "Replies", value: "replies" },
+              ]}
+            />
           </div>
         </section>
 
         <section className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-          <div className="border-b border-gray-200 bg-gray-50 px-5 py-3 text-sm font-medium text-gray-600">
-            {filteredPosts.length} posts
-          </div>
-
-          <div>
-            {filteredPosts.length === 0 ? (
+          <div className="border-b border-gray-200 bg-gray-50 px-4 py-3 text-sm font-medium text-gray-600">
+            {isLoading ? (
               <div className="px-5 py-10 text-center text-sm text-gray-500">
-                No forum posts match the current filters.
+                Loading posts...
+              </div>
+            ) : filteredPosts.length === 0 ? (
+              <div className="px-5 py-10 text-center text-sm text-gray-500">
+                No posts match the current filters.
               </div>
             ) : (
               filteredPosts.map((post) => (
-                <ForumRow key={post.id} buildingId={buildingId} post={post} />
+                <ForumRow
+                  key={post.id}
+                  buildingId={buildingId}
+                  post={post}
+                  handleReactToPost={handleReactToPost}
+                />
               ))
             )}
           </div>
@@ -241,11 +273,140 @@ export default function BuildingForumPage() {
   );
 }
 
+function ForumRow({
+  buildingId,
+  post,
+  handleReactToPost,
+}: {
+  buildingId: number;
+  post: ForumPost;
+  handleReactToPost: (postId: number, reaction: ReactionValue) => void;
+}) {
+  const href = post.block
+    ? `/buildings/${buildingId}/blocks/${post.block.id}/forum/${post.id}`
+    : `/buildings/${buildingId}/forum/${post.id}`;
+
+  return (
+    <Link
+      href={href}
+      className="block border-b border-gray-200 px-4 py-4 last:border-b-0 hover:bg-gray-50"
+    >
+      <div className="flex gap-3 sm:gap-4">
+        <VoteControl post={post} onReact={handleReactToPost} />
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {post.block ? (
+              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700">
+                {post.block.name}
+              </span>
+            ) : (
+              <span className="rounded-full bg-gray-900 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                Building-wide
+              </span>
+            )}
+
+            {post.isPinned && (
+              <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-[11px] font-medium text-orange-700">
+                Pinned
+              </span>
+            )}
+
+            <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-medium text-gray-700">
+              {post.postType}
+            </span>
+          </div>
+
+          <h2 className="mt-3 text-[15px] font-semibold leading-6 text-gray-900 sm:text-base">
+            {post.title}
+          </h2>
+
+          <p className="mt-1.5 line-clamp-2 text-sm leading-6 text-gray-600">
+            {post.content}
+          </p>
+
+          <div className="mt-2 text-xs text-gray-500 sm:text-sm">
+            <div>By {post.authorName}</div>
+
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+              <span>Updated {formatDateTime(post.updatedAt)}</span>
+              <span>{post.replyCount} replies</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function VoteControl({
+  post,
+  onReact,
+}: {
+  post: ForumPost;
+  onReact: (postId: number, reaction: ReactionValue) => void;
+}) {
+  return (
+    <div
+      className="flex h-fit shrink-0 flex-col items-center rounded-full bg-gray-100 px-1.5 py-2"
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => onReact(post.id, 1)}
+        className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+          post.myReaction === 1
+            ? "bg-orange-100 text-orange-600"
+            : "text-gray-500 hover:bg-gray-200"
+        }`}
+      >
+        <ArrowIcon />
+      </button>
+
+      <span className="my-1 min-w-[2rem] text-center text-sm font-semibold text-gray-800">
+        {post.likeCount - post.dislikeCount}
+      </span>
+
+      <button
+        type="button"
+        onClick={() => onReact(post.id, -1)}
+        className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+          post.myReaction === -1
+            ? "bg-blue-100 text-blue-600"
+            : "text-gray-500 hover:bg-gray-200"
+        }`}
+      >
+        <ArrowIcon className="rotate-180" />
+      </button>
+    </div>
+  );
+}
+
+function ArrowIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={`h-5 w-5 ${className}`}
+    >
+      <path d="M12 4l-8 8h5v8h6v-8h5z" />
+    </svg>
+  );
+}
+
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-gray-50 p-4">
-      <p className="text-xs font-medium text-gray-500">{label}</p>
-      <p className="mt-2 text-2xl font-bold text-gray-900">{value}</p>
+    <div className="rounded-2xl bg-gray-50 p-3 sm:p-4">
+      <p className="text-[11px] font-medium text-gray-500 sm:text-xs">
+        {label}
+      </p>
+      <p className="mt-1.5 text-xl font-bold text-gray-900 sm:text-2xl">
+        {value}
+      </p>
     </div>
   );
 }
@@ -262,12 +423,13 @@ function FilterSelect({
   options: Array<{ label: string; value: string }>;
 }) {
   return (
-    <label className="flex items-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700">
-      <span className="font-medium">{label}</span>
+    <label className="flex w-full items-center justify-between gap-2 rounded-2xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 sm:w-auto sm:min-w-[180px]">
+      <span className="font-semibold text-gray-700">{label}</span>
+
       <select
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="bg-transparent outline-none"
+        onChange={(event) => onChange(event.target.value)}
+        className="min-w-0 flex-1 bg-transparent text-right outline-none sm:text-left"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -276,60 +438,6 @@ function FilterSelect({
         ))}
       </select>
     </label>
-  );
-}
-
-function ForumRow({
-  buildingId,
-  post,
-}: {
-  buildingId: string;
-  post: ForumPost;
-}) {
-  return (
-    <Link
-      href={`/buildings/${buildingId}/forum/${post.id}`}
-      className="block border-b border-gray-200 px-5 py-4 last:border-b-0 hover:bg-gray-50"
-    >
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-gray-900">
-              {post.title}
-            </h2>
-
-            {post.isPinned && (
-              <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
-                Pinned
-              </span>
-            )}
-
-            <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-              {post.category}
-            </span>
-          </div>
-
-          <p className="mt-2 line-clamp-2 text-sm leading-6 text-gray-600">
-            {post.content}
-          </p>
-
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500">
-            <span>By {post.authorName}</span>
-            <span>Posted: {formatDateTime(post.createdAt)}</span>
-            <span>Updated: {formatDateTime(post.updatedAt)}</span>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 gap-2 lg:flex-col lg:items-end">
-          <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-            {post.replyCount} replies
-          </span>
-          <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-            {post.likeCount} likes
-          </span>
-        </div>
-      </div>
-    </Link>
   );
 }
 

@@ -5,51 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import api from "@/src/lib/api";
 import toast from "react-hot-toast";
-
-type ForumPostDetail = {
-  id: number;
-  buildingId: number;
-  blockId: number;
-  title: string;
-  content: string;
-  postType: string;
-  isAnonymous: boolean;
-  isPinned: boolean;
-  likeCount: number;
-  dislikeCount: number;
-  replyCount: number;
-  createdAt: string;
-  updatedAt: string;
-  author: {
-    id: number;
-    name: string;
-  };
-  building: {
-    id: number;
-    name: string;
-  };
-  block: {
-    id: number;
-    name: string;
-  };
-  replies: Reply[];
-  myReaction: 1 | -1 | null;
-};
-
-type Reply = {
-  id: number;
-  parentReplyId: number | null;
-  author: {
-    id: number;
-    name: string;
-  };
-  content: string;
-  createdAt: string;
-  children: Reply[];
-  likeCount: number;
-  dislikeCount: number;
-  myReaction: 1 | -1 | null;
-};
+import { Reply, ForumPostDetail } from "@/src/types/forum";
 
 export default function BlockForumPostDetailPage() {
   const params = useParams();
@@ -237,27 +193,84 @@ export default function BlockForumPostDetailPage() {
         </Link>
 
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            {post.isPinned && (
-              <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
-                Pinned
-              </span>
-            )}
+          <div className="flex items-start justify-between gap-4">
+            {/* LEFT */}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-3">
+                {post.author.id ? (
+                  <Link href={`/users/${post.author.id}`}>
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-200 text-sm font-bold text-gray-700 transition hover:bg-gray-300">
+                      {post.author.name.charAt(0).toUpperCase()}
+                    </div>
+                  </Link>
+                ) : (
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-200 text-sm font-bold text-gray-700">
+                    {post.author.name.charAt(0).toUpperCase()}
+                  </div>
+                )}
 
-            <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-              {post.postType}
-            </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/users/${post.author.id}`}
+                      className="text-sm font-semibold text-gray-900 hover:underline"
+                    >
+                      {post.author.name}
+                    </Link>
+
+                    <span className="text-xs text-gray-500">
+                      {formatDateTime(post.createdAt)}
+                    </span>
+
+                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700">
+                      {post.postType}
+                    </span>
+                  </div>
+
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
+                    <Link
+                      href={`/buildings/${buildingId}/forum`}
+                      className="hover:text-black hover:underline"
+                    >
+                      {post.building.name}
+                    </Link>
+
+                    <span>·</span>
+
+                    <Link
+                      href={`/buildings/${buildingId}/blocks/${blockId}/forum`}
+                      className="hover:text-black hover:underline"
+                    >
+                      {post.block.name}
+                    </Link>
+
+                    <span>·</span>
+
+                    <span>Updated {formatDateTime(post.updatedAt)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <h1 className="mt-5 text-3xl font-bold text-gray-900">
+                {post.title}
+              </h1>
+            </div>
+
+            {/* RIGHT */}
+            <div className="shrink-0">
+              <Link
+                href={`/buildings/${buildingId}/blocks/${blockId}/forum/new`}
+              >
+                <button className="flex h-10 min-w-[30px] items-center justify-center rounded-2xl border border-gray-300 px-4 text-sm font-semibold text-gray-800 transition hover:bg-gray-100">
+                  + Post
+                </button>
+              </Link>
+            </div>
           </div>
 
           <h1 className="mt-4 text-3xl font-bold text-gray-900">
             {post.title}
           </h1>
-
-          <p className="mt-2 text-sm text-gray-500">
-            {post.building.name} · {post.block.name} · By {post.author.name} ·
-            Posted {formatDateTime(post.createdAt)} · Updated{" "}
-            {formatDateTime(post.updatedAt)}
-          </p>
 
           <div className="mt-5 rounded-2xl bg-gray-50 p-4">
             <p className="whitespace-pre-line text-sm leading-7 text-gray-700">
@@ -265,42 +278,53 @@ export default function BlockForumPostDetailPage() {
             </p>
           </div>
 
-          <div className="mt-5 grid grid-cols-3 gap-3">
-            <DetailStat label="Replies" value={String(post.replyCount)} />
-            <DetailStat label="Likes" value={String(post.likeCount)} />
-            <DetailStat label="Category" value={post.postType} />
-          </div>
-
           <div className="mt-5 flex flex-wrap gap-3">
-            <div className="flex gap-3">
+            <div className="flex items-center gap-2 rounded-full bg-gray-100 px-2 py-1">
+              {/* upvote */}
               <button
+                type="button"
                 onClick={() => handleReactToPost(1)}
-                className="rounded-2xl bg-black px-5 py-3 text-sm font-semibold text-white hover:bg-gray-800"
+                className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+                  post.myReaction === 1
+                    ? "bg-orange-100 text-orange-600"
+                    : "text-gray-500 hover:bg-gray-200 hover:text-gray-700"
+                }`}
               >
-                ↑ {post.likeCount}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="h-5 w-5"
+                >
+                  <path d="M12 4l-8 8h5v8h6v-8h5z" />
+                </svg>
               </button>
 
+              {/* score */}
+              <span className="min-w-[2rem] text-center text-sm font-semibold text-gray-800">
+                {post.likeCount - post.dislikeCount}
+              </span>
+
+              {/* downvote */}
               <button
+                type="button"
                 onClick={() => handleReactToPost(-1)}
-                className="rounded-2xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100"
+                className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+                  post.myReaction === -1
+                    ? "bg-blue-100 text-blue-600"
+                    : "text-gray-500 hover:bg-gray-200 hover:text-gray-700"
+                }`}
               >
-                ↓ {post.dislikeCount}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="h-5 w-5 rotate-180"
+                >
+                  <path d="M12 4l-8 8h5v8h6v-8h5z" />
+                </svg>
               </button>
             </div>
-
-            <Link
-              href={`/buildings/${buildingId}/blocks/${blockId}/issues/new`}
-            >
-              <button className="rounded-2xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100">
-                Report Related Issue
-              </button>
-            </Link>
-
-            <Link href={`/buildings/${buildingId}/blocks/${blockId}/forum/new`}>
-              <button className="rounded-2xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100">
-                New Post
-              </button>
-            </Link>
           </div>
         </section>
 
@@ -346,8 +370,8 @@ export default function BlockForumPostDetailPage() {
                 replyContent={replyContent}
                 setReplyContent={setReplyContent}
                 handleSubmitReply={handleSubmitReply}
-                onLikeReply={() => handleReactToReply(reply.id, 1)}
-                onDislikeReply={() => handleReactToReply(reply.id, -1)}
+                onLikeReply={(replyId) => handleReactToReply(replyId, 1)}
+                onDislikeReply={(replyId) => handleReactToReply(replyId, -1)}
               />
             ))}
           </div>
@@ -436,17 +460,45 @@ function ReplyCard({
             <button
               type="button"
               onClick={() => onLikeReply(reply.id)}
-              className="font-medium text-gray-500 hover:text-black"
+              className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+                reply.myReaction === 1
+                  ? "bg-orange-100 text-orange-600"
+                  : "text-gray-500 hover:bg-gray-200 hover:text-gray-700"
+              }`}
             >
-              ↑ {reply.likeCount}
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                className="h-5 w-5"
+              >
+                <path d="M12 4l-8 8h5v8h6v-8h5z" />
+              </svg>
             </button>
 
+            {/* score */}
+            <span className="min-w-[2rem] text-center text-sm font-semibold text-gray-800">
+              {reply.likeCount - reply.dislikeCount}
+            </span>
+
+            {/* downvote */}
             <button
               type="button"
               onClick={() => onDislikeReply(reply.id)}
-              className="font-medium text-gray-500 hover:text-black"
+              className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+                reply.myReaction === -1
+                  ? "bg-blue-100 text-blue-600"
+                  : "text-gray-500 hover:bg-gray-200 hover:text-gray-700"
+              }`}
             >
-              ↓ {reply.dislikeCount}
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                className="h-5 w-5 rotate-180"
+              >
+                <path d="M12 4l-8 8h5v8h6v-8h5z" />
+              </svg>
             </button>
 
             <button
@@ -460,17 +512,6 @@ function ReplyCard({
               Reply
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setReplyingTo(reply);
-              setReplyContent("");
-            }}
-            className="font-medium text-gray-500 hover:text-black"
-          >
-            Reply
-          </button>
         </div>
 
         {replyingTo?.id === reply.id && (

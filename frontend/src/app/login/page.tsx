@@ -32,8 +32,6 @@ export default function LoginPage() {
         emailOrPhone: formData.emailOrPhone,
         password: formData.password,
       });
-      toast.success("Login submitted. Connect this to backend later.");
-      // TODO: delete the above toast and uncomment the below lines once backend is ready
       toast.success(
         `Login successful. Welcome, ${JSON.stringify(response.data)}!`,
       );

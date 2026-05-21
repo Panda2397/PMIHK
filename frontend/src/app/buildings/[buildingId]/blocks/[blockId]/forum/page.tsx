@@ -1,15 +1,11 @@
 "use client";
 
+import { api } from "@/src/lib/api";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-type ForumCategory =
-  | "General"
-  | "Fire Safety"
-  | "Building Facilities"
-  | "Follow-up"
-  | "Emergency Update";
+type ForumCategory = "General" | "Safety" | "Facilities" | "Update";
 
 type ForumPost = {
   id: number;
@@ -21,8 +17,9 @@ type ForumPost = {
   createdAt: string;
   updatedAt?: string;
   postType: ForumCategory;
-  replyCount?: number;
   likeCount?: number;
+  dislikeCount?: number;
+  myReaction?: 1 | -1 | 0;
   isPinned?: boolean;
 };
 
@@ -38,7 +35,7 @@ type BlockDetail = {
 };
 
 type CategoryFilter = "all" | ForumCategory;
-type SortFilter = "latest" | "replies" | "likes";
+type SortFilter = "latest" | "likes";
 
 export default function BlockForumPage() {
   const params = useParams();
@@ -59,19 +56,17 @@ export default function BlockForumPage() {
         setIsLoading(true);
 
         const [blockRes, forumRes] = await Promise.all([
-          fetch(
-            `http://127.0.0.1:8000/api/v1/buildings/${buildingId}/blocks/${blockId}`,
-          ),
-          fetch(
-            `http://127.0.0.1:8000/api/v1/buildings/${buildingId}/blocks/${blockId}/forum`,
-          ),
+          api.get(`/buildings/${buildingId}/blocks/${blockId}`),
+          api.get(`/buildings/${buildingId}/blocks/${blockId}/forum`),
         ]);
 
-        if (!blockRes.ok) throw new Error("Failed to fetch block");
-        if (!forumRes.ok) throw new Error("Failed to fetch forum posts");
+        if (!blockRes.status || blockRes.status >= 400)
+          throw new Error("Failed to fetch block");
+        if (!forumRes.status || forumRes.status >= 400)
+          throw new Error("Failed to fetch forum posts");
 
-        const blockData = await blockRes.json();
-        const forumData = await forumRes.json();
+        const blockData = await blockRes.data;
+        const forumData = await forumRes.data;
 
         setBlock(blockData);
 
@@ -87,8 +82,8 @@ export default function BlockForumPage() {
             createdAt: item.createdAt,
             updatedAt: item.updatedAt || item.createdAt,
             postType: item.postType || "General",
-            replyCount: item.replyCount ?? 0,
-            likeCount: item.likeCount ?? 0,
+            myReaction: item.myReaction || 0,
+            likeCount: item.likeCount - item.dislikeCount || 0,
             isPinned: item.isPinned ?? false,
           })),
         );
@@ -133,15 +128,42 @@ export default function BlockForumPage() {
         );
       }
 
-      if (sortFilter === "replies") {
-        return (b.replyCount || 0) - (a.replyCount || 0);
-      }
-
       return (b.likeCount || 0) - (a.likeCount || 0);
     });
 
     return next;
   }, [posts, search, categoryFilter, sortFilter]);
+
+  async function handleReactToPost(postId: number, reaction: 1 | -1 | null) {
+    const postToReact = posts.find((p) => p.id === postId);
+    if (!postToReact) return;
+
+    try {
+      const response = await api.post(
+        `/buildings/${buildingId}/blocks/${blockId}/forum/${postId}/reaction`,
+        {
+          reaction,
+        },
+      );
+
+      setPosts((prevPosts) =>
+        prevPosts.map((post) =>
+          post.id === postId
+            ? {
+                ...post,
+                likeCount: response.data.likeCount,
+                dislikeCount: response.data.dislikeCount,
+                myReaction: response.data.myReaction,
+              }
+            : post,
+        ),
+      );
+    } catch (error) {
+      console.error(error);
+    }
+
+    return;
+  }
 
   if (isLoading) {
     return (
@@ -202,17 +224,11 @@ export default function BlockForumPage() {
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-3 gap-3">
+          <div className="mt-5 grid grid-cols-2 gap-3">
             <StatCard label="Posts" value={String(posts.length)} />
             <StatCard
               label="Pinned"
               value={String(posts.filter((p) => p.isPinned).length)}
-            />
-            <StatCard
-              label="Replies"
-              value={String(
-                posts.reduce((sum, post) => sum + (post.replyCount || 0), 0),
-              )}
             />
           </div>
         </section>
@@ -235,13 +251,12 @@ export default function BlockForumPage() {
                 options={[
                   { label: "All", value: "all" },
                   { label: "General", value: "General" },
-                  { label: "Fire Safety", value: "Fire Safety" },
+                  { label: "Safety", value: "Safety" },
                   {
-                    label: "Building Facilities",
-                    value: "Building Facilities",
+                    label: "Facilities",
+                    value: "Facilities",
                   },
-                  { label: "Follow-up", value: "Follow-up" },
-                  { label: "Emergency Update", value: "Emergency Update" },
+                  { label: "Update", value: "Update" },
                 ]}
               />
 
@@ -251,7 +266,6 @@ export default function BlockForumPage() {
                 onChange={(value) => setSortFilter(value as SortFilter)}
                 options={[
                   { label: "Latest", value: "latest" },
-                  { label: "Most replies", value: "replies" },
                   { label: "Most likes", value: "likes" },
                 ]}
               />
@@ -275,6 +289,7 @@ export default function BlockForumPage() {
                 buildingId={buildingId}
                 blockId={blockId}
                 post={post}
+                handleReactToPost={handleReactToPost}
               />
             ))
           )}
@@ -327,54 +342,52 @@ function ForumRow({
   buildingId,
   blockId,
   post,
+  handleReactToPost,
 }: {
   buildingId: number;
   blockId: number;
   post: ForumPost;
+  handleReactToPost: (postId: number, value: 1 | -1 | null) => Promise<void>;
 }) {
   return (
     <Link
       href={`/buildings/${buildingId}/blocks/${blockId}/forum/${post.id}`}
       className="block border-b border-gray-200 px-5 py-4 last:border-b-0 hover:bg-gray-50"
     >
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-gray-900">
-              {post.title}
-            </h2>
+      <div className="flex gap-4">
+        <VoteControl post={post} onReact={handleReactToPost} />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold text-gray-900">
+                {post.title}
+              </h2>
 
-            {post.isPinned && (
-              <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
-                Pinned
+              {post.isPinned && (
+                <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
+                  Pinned
+                </span>
+              )}
+
+              <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
+                {post.postType}
               </span>
-            )}
+            </div>
+            <p className="mt-2 line-clamp-2 text-sm leading-6 text-gray-600">
+              {post.content}
+            </p>
+            <div className="mt-3 space-y-1 text-sm text-gray-500">
+              <div>By {post.authorName || "Resident"}</div>
 
-            <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-              {post.postType}
-            </span>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                <span>Posted: {formatDateTime(post.createdAt)}</span>
+
+                <span>
+                  Updated: {formatDateTime(post.updatedAt || post.createdAt)}
+                </span>
+              </div>
+            </div>
           </div>
-
-          <p className="mt-2 line-clamp-2 text-sm leading-6 text-gray-600">
-            {post.content}
-          </p>
-
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500">
-            <span>By {post.authorName || "Resident"}</span>
-            <span>Posted: {formatDateTime(post.createdAt)}</span>
-            <span>
-              Updated: {formatDateTime(post.updatedAt || post.createdAt)}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 gap-2 lg:flex-col lg:items-end">
-          <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-            {post.replyCount || 0} replies
-          </span>
-          <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-            {post.likeCount || 0} likes
-          </span>
         </div>
       </div>
     </Link>
@@ -391,4 +404,63 @@ function formatDateTime(value: string) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function VoteControl({
+  post,
+  onReact,
+}: {
+  post: ForumPost;
+  onReact: (postId: number, reaction: 1 | -1) => void;
+}) {
+  return (
+    <div
+      className="flex h-fit shrink-0 flex-col items-center rounded-full bg-gray-100 px-1.5 py-2"
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => onReact(post.id, 1)}
+        className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+          post.myReaction === 1
+            ? "bg-orange-100 text-orange-600"
+            : "text-gray-500 hover:bg-gray-200"
+        }`}
+      >
+        <ArrowIcon />
+      </button>
+
+      <span className="my-1 min-w-[2rem] text-center text-sm font-semibold text-gray-800">
+        {(post.likeCount || 0) - (post.dislikeCount || 0)}
+      </span>
+
+      <button
+        type="button"
+        onClick={() => onReact(post.id, -1)}
+        className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+          post.myReaction === -1
+            ? "bg-blue-100 text-blue-600"
+            : "text-gray-500 hover:bg-gray-200"
+        }`}
+      >
+        <ArrowIcon className="rotate-180" />
+      </button>
+    </div>
+  );
+}
+
+function ArrowIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={`h-5 w-5 ${className}`}
+    >
+      <path d="M12 4l-8 8h5v8h6v-8h5z" />
+    </svg>
+  );
 }

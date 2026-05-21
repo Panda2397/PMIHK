@@ -10,7 +10,6 @@ api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(
     buildings.router,
-    prefix="/buildings",
     tags=["Buildings"],
 )
 
@@ -23,3 +22,4 @@ api_router.include_router(
     me.router,
     tags=["Me"],
 )
+
