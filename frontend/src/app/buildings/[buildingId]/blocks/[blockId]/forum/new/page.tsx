@@ -3,7 +3,7 @@
 import { api } from "@/src/lib/api";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import toast from "react-hot-toast";
 
 type ForumCategory =
@@ -39,12 +39,20 @@ export default function NewBlockForumPostPage() {
   const buildingId = Number(params.buildingId);
   const blockId = Number(params.blockId);
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [category, setCategory] = useState<ForumCategory>("General");
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [block, setBlock] = useState<BlockDetail | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+
+  const imagePreviewUrl = useMemo(() => {
+    if (!imageFile) return null;
+    return URL.createObjectURL(imageFile);
+  }, [imageFile]);
 
   useEffect(() => {
     async function fetchBlock() {
@@ -70,6 +78,26 @@ export default function NewBlockForumPostPage() {
     }
   }, [buildingId, blockId]);
 
+  function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      toast.error("Only JPG, PNG, or WEBP images are allowed.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image size must be under 5MB.");
+      return;
+    }
+
+    setImageFile(file);
+  }
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
 
@@ -84,33 +112,32 @@ export default function NewBlockForumPostPage() {
     }
 
     try {
-      setIsSubmitting(true);
+      const formData = new FormData();
 
-      const response = await api.post(
+      formData.append("title", title.trim());
+      formData.append("content", content.trim());
+      formData.append("postType", category);
+      formData.append("isAnonymous", String(isAnonymous));
+
+      if (imageFile) {
+        formData.append("image", imageFile);
+      }
+
+      await api.post(
         `/buildings/${buildingId}/blocks/${blockId}/forum`,
+        formData,
         {
-          title: title.trim(),
-          content: content.trim(),
-          postType: category,
-          isAnonymous,
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
         },
       );
 
-      if (response.status !== 200 && response.status !== 201) {
-        throw new Error("Failed to create forum post");
-      }
-
-      toast.success("Forum post published.");
-
+      toast.success("Post published.");
       router.push(`/buildings/${buildingId}/blocks/${blockId}/forum`);
-    } catch (error: any) {
+    } catch (error) {
       console.error(error);
-
-      if (error.response?.status !== 401) {
-        toast.error("Failed to publish forum post.");
-      }
-    } finally {
-      setIsSubmitting(false);
+      toast.error("Failed to publish post.");
     }
   }
 
@@ -181,8 +208,8 @@ export default function NewBlockForumPostPage() {
                 id="title"
                 type="text"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Smoke door on 12/F is still open"
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="e.g. Estate-wide fire drill notice this weekend"
                 className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-black"
               />
             </div>
@@ -198,12 +225,89 @@ export default function NewBlockForumPostPage() {
               <textarea
                 id="content"
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Write your question, update, follow-up, or discussion here."
+                onChange={(event) => setContent(event.target.value)}
+                placeholder="Write your update, question, follow-up, or discussion here."
                 rows={8}
                 className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-black"
               />
             </div>
+          </section>
+
+          <section>
+            <label className="mb-2 block text-sm font-semibold text-gray-800">
+              Image Attachment
+            </label>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleImageChange}
+              className="hidden"
+            />
+
+            {!imagePreviewUrl ? (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed border-gray-300 bg-gray-50 px-4 py-10 text-center transition hover:bg-gray-100"
+              >
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-sm">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-6 w-6 text-gray-600"
+                  >
+                    <path d="M12 5v14" />
+                    <path d="M5 12h14" />
+                  </svg>
+                </div>
+
+                <p className="mt-3 text-sm font-semibold text-gray-900">
+                  Upload Image
+                </p>
+
+                <p className="mt-1 text-xs text-gray-500">
+                  JPG, PNG, or WEBP · Max 5MB
+                </p>
+              </button>
+            ) : (
+              <div className="overflow-hidden rounded-3xl border border-gray-200 bg-gray-50">
+                <img
+                  src={imagePreviewUrl}
+                  alt="Selected upload preview"
+                  className="max-h-80 w-full object-contain"
+                />
+
+                <div className="flex flex-col gap-2 border-t border-gray-200 bg-white p-3 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex-1 rounded-2xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100"
+                  >
+                    Change Image
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImageFile(null);
+                      if (fileInputRef.current) {
+                        fileInputRef.current.value = "";
+                      }
+                    }}
+                    className="flex-1 rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 hover:bg-red-100"
+                  >
+                    Remove Image
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
 
           <section className="rounded-2xl bg-gray-50 p-4">
@@ -212,13 +316,13 @@ export default function NewBlockForumPostPage() {
                 id="anonymous"
                 type="checkbox"
                 checked={isAnonymous}
-                onChange={(e) => setIsAnonymous(e.target.checked)}
+                onChange={(event) => setIsAnonymous(event.target.checked)}
                 className="mt-1"
               />
 
               <label htmlFor="anonymous" className="text-sm text-gray-700">
                 Post anonymously to other users. Your account can still be used
-                internally for moderation and credibility.
+                internally for moderation.
               </label>
             </div>
           </section>
@@ -229,25 +333,23 @@ export default function NewBlockForumPostPage() {
             </p>
 
             <ul className="mt-2 space-y-1 text-sm leading-6 text-orange-700">
-              <li>• Keep discussion related to this block or estate.</li>
-              <li>• Use the Issues page for structured hazard tracking.</li>
-              <li>• Use the forum for updates, questions, and follow-up.</li>
+              <li>• Keep posts related to this building or estate.</li>
+              <li>
+                • Do not upload private documents or sensitive personal data.
+              </li>
+              <li>• Use the Issues page for structured hazard reporting.</li>
             </ul>
           </section>
 
           <section className="flex flex-col gap-3 pt-2 sm:flex-row">
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="flex-1 rounded-2xl bg-black px-5 py-3 text-sm font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-400"
+              className="flex-1 rounded-2xl bg-black px-5 py-3 text-sm font-semibold text-white hover:bg-gray-800"
             >
-              {isSubmitting ? "Publishing..." : "Publish Post"}
+              Publish Post
             </button>
 
-            <Link
-              href={`/buildings/${buildingId}/blocks/${blockId}/forum`}
-              className="flex-1"
-            >
+            <Link href={`/buildings/${buildingId}/forum`} className="flex-1">
               <button
                 type="button"
                 className="w-full rounded-2xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100"

@@ -1,5 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile, File
 from sqlalchemy.orm import Session
+
+import os
+from uuid import uuid4
 
 from app.core.database import get_db
 from app.models.building import Building
@@ -248,28 +251,59 @@ def get_block_forum_posts(
         "total": total,
     }
 
+UPLOAD_DIR = "uploads/forum"
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+
 
 @router.post("/buildings/{building_id}/blocks/{block_id}/forum")
-def create_block_forum_post(
+async def create_block_forum_post(
     building_id: int,
     block_id: int,
-    payload: ForumPostCreate,
+    title: str = Form(...),
+    content: str = Form(...),
+    postType: str = Form(...),
+    isAnonymous: bool = Form(False),
+    image: UploadFile | None = File(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     get_block_or_404(db, building_id, block_id)
 
-    # TEMP until auth is connected
-    current_user_id = current_user.id
+    image_url = None
+
+    if image:
+        allowed_types = ["image/jpeg", "image/png", "image/webp"]
+
+        if image.content_type not in allowed_types:
+            raise HTTPException(status_code=400, detail="Invalid image type")
+
+        contents = await image.read()
+
+        if len(contents) > 5 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail="Image too large")
+
+        ext = image.filename.split(".")[-1].lower()
+        filename = f"{uuid4()}.{ext}"
+        file_path = os.path.join(UPLOAD_DIR, filename)
+
+        while os.path.exists(file_path):
+            filename = f"{uuid4()}.{ext}"
+            file_path = os.path.join(UPLOAD_DIR, filename)
+
+        with open(file_path, "wb") as f:
+            f.write(contents)
+
+        image_url = f"/uploads/forum/{filename}"
 
     post = ForumPost(
         building_id=building_id,
         block_id=block_id,
-        user_id=current_user_id,
-        title=payload.title,
-        content=payload.content,
-        post_type=payload.postType,
-        is_anonymous=payload.isAnonymous,
+        user_id=current_user.id,
+        title=title,
+        content=content,
+        post_type=postType,
+        is_anonymous=isAnonymous,
+        image_url=image_url,
     )
 
     db.add(post)
@@ -283,8 +317,10 @@ def create_block_forum_post(
             "buildingId": post.building_id,
             "blockId": post.block_id,
             "title": post.title,
+            "imageUrl": post.image_url,
         },
     }
+
 
 @router.get("/buildings/{building_id}/blocks/{block_id}/forum/{post_id}")
 def get_block_forum_post_detail(
@@ -385,6 +421,7 @@ def get_block_forum_post_detail(
         "isPinned": False,
         "likeCount": post.like_count,
         "dislikeCount": post.dislike_count,
+        "imageUrl": post.image_url,
         "myReaction": my_reaction.value if my_reaction else None,
         "replyCount": len(flat_replies),
         "createdAt": post.created_at,

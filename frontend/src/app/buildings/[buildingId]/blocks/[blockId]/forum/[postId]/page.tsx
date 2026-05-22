@@ -162,6 +162,10 @@ export default function BlockForumPostDetailPage() {
     }
   }
 
+  const imageSrc = post?.imageUrl
+    ? `${api.defaults.baseURL?.replace("/api/v1", "")}${post.imageUrl}`
+    : null;
+
   if (isLoading) {
     return (
       <main className="min-h-screen bg-[#f8fafc] px-4 pb-24 pt-5 text-black">
@@ -271,6 +275,16 @@ export default function BlockForumPostDetailPage() {
           <h1 className="mt-4 text-3xl font-bold text-gray-900">
             {post.title}
           </h1>
+
+          {imageSrc && (
+            <div className="mt-5 overflow-hidden rounded-3xl border border-gray-200 bg-black/5">
+              <img
+                src={imageSrc}
+                alt={post.title}
+                className="max-h-[520px] w-full object-contain"
+              />
+            </div>
+          )}
 
           <div className="mt-5 rounded-2xl bg-gray-50 p-4">
             <p className="whitespace-pre-line text-sm leading-7 text-gray-700">
