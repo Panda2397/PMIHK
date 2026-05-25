@@ -5,32 +5,15 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, useMemo, useRef } from "react";
 import toast from "react-hot-toast";
-
-type ForumCategory =
-  | "General"
-  | "Fire Safety"
-  | "Building Facilities"
-  | "Follow-up"
-  | "Emergency Update";
+import type { BlockDetail } from "@/src/types/blocks";
+import type { ForumCategory } from "@/src/types/forum";
 
 const forumCategories: ForumCategory[] = [
   "General",
-  "Fire Safety",
-  "Building Facilities",
-  "Follow-up",
-  "Emergency Update",
+  "Safety",
+  "Facilities",
+  "Update",
 ];
-
-type BlockDetail = {
-  id: number;
-  buildingId: number;
-  name: string;
-  nameZhHant?: string;
-  summary: {
-    activeIssues: number;
-    forumPosts: number;
-  };
-};
 
 export default function NewBlockForumPostPage() {
   const params = useParams();
@@ -141,6 +124,9 @@ export default function NewBlockForumPostPage() {
     }
   }
 
+  const blockName = block?.name || "Loading block information...";
+  const buildingName = block?.buildingName || "Loading building information...";
+
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-24 pt-5 text-black">
       <div className="mx-auto max-w-3xl space-y-4">
@@ -154,13 +140,25 @@ export default function NewBlockForumPostPage() {
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <p className="text-sm font-medium text-gray-500">New Forum Post</p>
 
-          <h1 className="mt-1 text-3xl font-bold text-gray-900">
-            {block ? block.name : "Loading block information..."}
-          </h1>
+          <h1 className="mt-1 text-3xl font-bold text-gray-900">{blockName}</h1>
 
-          {block?.nameZhHant && (
-            <p className="mt-1 text-lg text-gray-600">{block.nameZhHant}</p>
-          )}
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-gray-500">
+            <Link
+              href={`/buildings/${buildingId}/issues`}
+              className="hover:text-black hover:underline"
+            >
+              {block ? block.buildingName : "Loading building information..."}
+            </Link>
+
+            <span>·</span>
+
+            <Link
+              href={`/buildings/${buildingId}/blocks/${blockId}/forum`}
+              className="hover:text-black hover:underline"
+            >
+              Block Forum
+            </Link>
+          </div>
 
           <p className="mt-2 text-sm leading-6 text-gray-600">
             Share updates, ask follow-up questions, or start a block-specific

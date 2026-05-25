@@ -6,6 +6,9 @@ import { useEffect, useState } from "react";
 import api from "@/src/lib/api";
 import toast from "react-hot-toast";
 import { Reply, ForumPostDetail } from "@/src/types/forum";
+import { ForumPostHeader } from "@/src/components/forum/ForumPostHeader";
+import { ForumImage } from "@/src/components/forum/ForumImage";
+import { ForumVoteBar } from "@/src/components/forum/ForumVoteBar";
 
 export default function BlockForumPostDetailPage() {
   const params = useParams();
@@ -197,94 +200,17 @@ export default function BlockForumPostDetailPage() {
         </Link>
 
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between gap-4">
-            {/* LEFT */}
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-3">
-                {post.author.id ? (
-                  <Link href={`/users/${post.author.id}`}>
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-200 text-sm font-bold text-gray-700 transition hover:bg-gray-300">
-                      {post.author.name.charAt(0).toUpperCase()}
-                    </div>
-                  </Link>
-                ) : (
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-200 text-sm font-bold text-gray-700">
-                    {post.author.name.charAt(0).toUpperCase()}
-                  </div>
-                )}
-
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={`/users/${post.author.id}`}
-                      className="text-sm font-semibold text-gray-900 hover:underline"
-                    >
-                      {post.author.name}
-                    </Link>
-
-                    <span className="text-xs text-gray-500">
-                      {formatDateTime(post.createdAt)}
-                    </span>
-
-                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700">
-                      {post.postType}
-                    </span>
-                  </div>
-
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
-                    <Link
-                      href={`/buildings/${buildingId}/forum`}
-                      className="hover:text-black hover:underline"
-                    >
-                      {post.building.name}
-                    </Link>
-
-                    <span>·</span>
-
-                    <Link
-                      href={`/buildings/${buildingId}/blocks/${blockId}/forum`}
-                      className="hover:text-black hover:underline"
-                    >
-                      {post.block.name}
-                    </Link>
-
-                    <span>·</span>
-
-                    <span>Updated {formatDateTime(post.updatedAt)}</span>
-                  </div>
-                </div>
-              </div>
-
-              <h1 className="mt-5 text-3xl font-bold text-gray-900">
-                {post.title}
-              </h1>
-            </div>
-
-            {/* RIGHT */}
-            <div className="shrink-0">
-              <Link
-                href={`/buildings/${buildingId}/blocks/${blockId}/forum/new`}
-              >
-                <button className="flex h-10 min-w-[30px] items-center justify-center rounded-2xl border border-gray-300 px-4 text-sm font-semibold text-gray-800 transition hover:bg-gray-100">
-                  + Post
-                </button>
-              </Link>
-            </div>
-          </div>
+          <ForumPostHeader
+            post={post}
+            buildingId={buildingId}
+            blockId={blockId}
+          />
 
           <h1 className="mt-4 text-3xl font-bold text-gray-900">
             {post.title}
           </h1>
 
-          {imageSrc && (
-            <div className="mt-5 overflow-hidden rounded-3xl border border-gray-200 bg-black/5">
-              <img
-                src={imageSrc}
-                alt={post.title}
-                className="max-h-[520px] w-full object-contain"
-              />
-            </div>
-          )}
+          {imageSrc && <ForumImage imageSrc={imageSrc} alt={post.title} />}
 
           <div className="mt-5 rounded-2xl bg-gray-50 p-4">
             <p className="whitespace-pre-line text-sm leading-7 text-gray-700">
@@ -293,52 +219,12 @@ export default function BlockForumPostDetailPage() {
           </div>
 
           <div className="mt-5 flex flex-wrap gap-3">
-            <div className="flex items-center gap-2 rounded-full bg-gray-100 px-2 py-1">
-              {/* upvote */}
-              <button
-                type="button"
-                onClick={() => handleReactToPost(1)}
-                className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
-                  post.myReaction === 1
-                    ? "bg-orange-100 text-orange-600"
-                    : "text-gray-500 hover:bg-gray-200 hover:text-gray-700"
-                }`}
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  className="h-5 w-5"
-                >
-                  <path d="M12 4l-8 8h5v8h6v-8h5z" />
-                </svg>
-              </button>
-
-              {/* score */}
-              <span className="min-w-[2rem] text-center text-sm font-semibold text-gray-800">
-                {post.likeCount - post.dislikeCount}
-              </span>
-
-              {/* downvote */}
-              <button
-                type="button"
-                onClick={() => handleReactToPost(-1)}
-                className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
-                  post.myReaction === -1
-                    ? "bg-blue-100 text-blue-600"
-                    : "text-gray-500 hover:bg-gray-200 hover:text-gray-700"
-                }`}
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  className="h-5 w-5 rotate-180"
-                >
-                  <path d="M12 4l-8 8h5v8h6v-8h5z" />
-                </svg>
-              </button>
-            </div>
+            <ForumVoteBar
+              score={post.likeCount - post.dislikeCount}
+              myReaction={post.myReaction}
+              onUpvote={() => handleReactToPost(1)}
+              onDownvote={() => handleReactToPost(-1)}
+            />
           </div>
         </section>
 
@@ -471,49 +357,12 @@ function ReplyCard({
 
         <div className="mt-3 flex items-center gap-4 text-sm">
           <div className="mt-3 flex items-center gap-4 text-sm">
-            <button
-              type="button"
-              onClick={() => onLikeReply(reply.id)}
-              className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
-                reply.myReaction === 1
-                  ? "bg-orange-100 text-orange-600"
-                  : "text-gray-500 hover:bg-gray-200 hover:text-gray-700"
-              }`}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                className="h-5 w-5"
-              >
-                <path d="M12 4l-8 8h5v8h6v-8h5z" />
-              </svg>
-            </button>
-
-            {/* score */}
-            <span className="min-w-[2rem] text-center text-sm font-semibold text-gray-800">
-              {reply.likeCount - reply.dislikeCount}
-            </span>
-
-            {/* downvote */}
-            <button
-              type="button"
-              onClick={() => onDislikeReply(reply.id)}
-              className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
-                reply.myReaction === -1
-                  ? "bg-blue-100 text-blue-600"
-                  : "text-gray-500 hover:bg-gray-200 hover:text-gray-700"
-              }`}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                className="h-5 w-5 rotate-180"
-              >
-                <path d="M12 4l-8 8h5v8h6v-8h5z" />
-              </svg>
-            </button>
+            <ForumVoteBar
+              score={reply.likeCount - reply.dislikeCount}
+              myReaction={reply.myReaction}
+              onUpvote={() => onLikeReply(reply.id)}
+              onDownvote={() => onDislikeReply(reply.id)}
+            />
 
             <button
               type="button"

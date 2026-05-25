@@ -59,7 +59,20 @@ def get_block_detail(
     db: Session = Depends(get_db),
 ):
     print(f"Block {block_id} of Building {building_id} requested")
-    block = get_block_or_404(db, building_id, block_id)
+    result = (
+    db.query(BuildingBlock, Building)
+    .join(Building, BuildingBlock.building_id == Building.id)
+    .filter(
+        BuildingBlock.id == block_id,
+        BuildingBlock.building_id == building_id,
+    )
+    .first()
+)
+
+    if not result:
+        raise HTTPException(status_code=404, detail="Block not found")
+
+    block, building = result
     print(f"Block {block_id} of Building {building_id} accessed")
     active_issues = (
         db.query(Issue)
@@ -83,6 +96,8 @@ def get_block_detail(
     return {
         "id": block.id,
         "buildingId": block.building_id,
+        "buildingName": building.name_en,
+        "buildingNameZhHant": building.name_zh_hant,
         "name": block.name_en,
         "nameZhHant": block.name_zh_hant,
         "summary": {
@@ -242,6 +257,7 @@ def get_block_forum_posts(
                 "likeCount": post.like_count,
                 "dislikeCount": post.dislike_count,
                 "myReaction": my_reaction.value if my_reaction else 0,
+                "replyCount": db.query(ForumReply).filter(ForumReply.post_id == post.id).count(),
                 "createdAt": post.created_at,
             }
             for post, user in posts
@@ -427,7 +443,7 @@ def get_block_forum_post_detail(
         "createdAt": post.created_at,
         "updatedAt": post.created_at,
         "author": {
-            "id": user.id,
+            "id": None if post.is_anonymous else user.id,
             "name": "Anonymous" if post.is_anonymous else user.full_name,
         },
         "building": {

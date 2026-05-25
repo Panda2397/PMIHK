@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@/src/lib/api";
+import { BlockDetail } from "@/src/types/blocks";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -18,24 +19,14 @@ type ForumPost = {
   updatedAt?: string;
   postType: ForumCategory;
   likeCount?: number;
+  replyCount?: number;
   dislikeCount?: number;
   myReaction?: 1 | -1 | 0;
   isPinned?: boolean;
 };
 
-type BlockDetail = {
-  id: number;
-  buildingId: number;
-  name: string;
-  nameZhHant?: string;
-  summary: {
-    activeIssues: number;
-    forumPosts: number;
-  };
-};
-
 type CategoryFilter = "all" | ForumCategory;
-type SortFilter = "latest" | "likes";
+type SortFilter = "latest" | "likes" | "replies";
 
 export default function BlockForumPage() {
   const params = useParams();
@@ -84,6 +75,7 @@ export default function BlockForumPage() {
             postType: item.postType || "General",
             myReaction: item.myReaction || 0,
             likeCount: item.likeCount - item.dislikeCount || 0,
+            replyCount: item.replyCount || 0,
             isPinned: item.isPinned ?? false,
           })),
         );
@@ -126,6 +118,10 @@ export default function BlockForumPage() {
           new Date(b.updatedAt || b.createdAt).getTime() -
           new Date(a.updatedAt || a.createdAt).getTime()
         );
+      }
+
+      if (sortFilter === "replies") {
+        return (b.replyCount || 0) - (a.replyCount || 0);
       }
 
       return (b.likeCount || 0) - (a.likeCount || 0);
@@ -185,6 +181,9 @@ export default function BlockForumPage() {
     );
   }
 
+  const blockName = block?.name || "Loading block information...";
+  const buildingName = block?.buildingName || "Loading building information...";
+
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-24 pt-5 text-black">
       <div className="mx-auto max-w-6xl space-y-4">
@@ -196,10 +195,23 @@ export default function BlockForumPage() {
               <h1 className="mt-1 text-3xl font-bold text-gray-900">
                 {block.name}
               </h1>
+              <div className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-gray-500">
+                <Link
+                  href={`/buildings/${buildingId}/forum`}
+                  className="hover:text-black hover:underline"
+                >
+                  {buildingName}
+                </Link>
 
-              {block.nameZhHant && (
-                <p className="mt-1 text-lg text-gray-600">{block.nameZhHant}</p>
-              )}
+                <span>·</span>
+
+                <Link
+                  href={`/buildings/${buildingId}/blocks/${blockId}/issues`}
+                  className="hover:text-black hover:underline"
+                >
+                  Block Issues
+                </Link>
+              </div>
 
               <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">
                 Discuss block-specific fire safety concerns, facilities,
@@ -267,6 +279,7 @@ export default function BlockForumPage() {
                 options={[
                   { label: "Latest", value: "latest" },
                   { label: "Most likes", value: "likes" },
+                  { label: "Most replies", value: "replies" },
                 ]}
               />
             </div>
@@ -380,11 +393,10 @@ function ForumRow({
               <div>By {post.authorName || "Resident"}</div>
 
               <div className="flex flex-wrap gap-x-4 gap-y-1">
-                <span>Posted: {formatDateTime(post.createdAt)}</span>
-
                 <span>
                   Updated: {formatDateTime(post.updatedAt || post.createdAt)}
                 </span>
+                <span>Replies: {post.replyCount || 0}</span>
               </div>
             </div>
           </div>

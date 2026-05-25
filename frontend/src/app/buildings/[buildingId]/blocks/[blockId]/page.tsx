@@ -2,14 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-
-type IssueType =
-  | "Fire Safety"
-  | "Blocked Exit"
-  | "Broken Alarm"
-  | "Facility Ageing"
-  | "Illegal Behaviour"
-  | "Environmental Hygiene";
+import type { IssueType } from "@/src/types/issues";
 
 type BuildingIssue = {
   id: number;
@@ -35,7 +28,7 @@ const mockIssues: BuildingIssue[] = [
       "The smoke door near the lift lobby has been left open repeatedly, which may affect fire compartmentation.",
     postedAt: "2026-04-20T10:30:00",
     updatedAt: "2026-04-26T14:20:00",
-    issueType: "Fire Safety",
+    issueType: "Fire Hazard",
     isSolved: false,
     imageUrl:
       "https://media.discordapp.net/attachments/898739278350286869/1498257546446635038/image.png?ex=69f08093&is=69ef2f13&hm=a308f24d0a481da6e8aacce08938a33e7b16a9b0df0f7c600259840411a9cef2&=&format=webp&quality=lossless&width=663&height=911",
@@ -49,7 +42,7 @@ const mockIssues: BuildingIssue[] = [
       "Residents reported the alarm system issue last week. Property management replied that maintenance has been completed.",
     postedAt: "2026-04-10T11:00:00",
     updatedAt: "2026-04-22T16:30:00",
-    issueType: "Broken Alarm",
+    issueType: "Fire Equipment Problem",
     isSolved: true,
     imageUrl:
       "https://images.unsplash.com/photo-1517048676732-d65bc937f952?w=400&q=80&auto=format&fit=crop",
@@ -62,7 +55,7 @@ const mockIssues: BuildingIssue[] = [
       "The extinguisher cabinet at the ground floor lobby appears damaged and may need replacement.",
     postedAt: "2026-04-12T08:00:00",
     updatedAt: "2026-04-15T13:00:00",
-    issueType: "Facility Ageing",
+    issueType: "Structural / Facility Damage",
     isSolved: false,
     imageUrl:
       "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=400&q=80&auto=format&fit=crop",

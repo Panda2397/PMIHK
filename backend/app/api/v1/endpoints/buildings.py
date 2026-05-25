@@ -124,7 +124,7 @@ def get_building_forum_posts(
                 "createdAt": post.created_at,
                 "updatedAt": post.created_at,
                 "postType": post.post_type,
-                "replyCount": 0,
+                "replyCount": db.query(ForumReply).filter(ForumReply.post_id == post.id).count(),
                 "likeCount": post.like_count,
                 "dislikeCount": post.dislike_count,
                 "myReaction": reaction_map.get(post.id),

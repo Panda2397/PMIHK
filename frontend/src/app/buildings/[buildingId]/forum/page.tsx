@@ -7,12 +7,7 @@ import api from "@/src/lib/api";
 
 type ReactionValue = 1 | -1 | null;
 
-type ForumCategory =
-  | "General"
-  | "Fire Safety"
-  | "Building Facilities"
-  | "Follow-up"
-  | "Emergency Update";
+type ForumCategory = "General" | "Safety" | "Facilities" | "Update";
 
 type BlockFilter = "all" | "building-wide" | number;
 type CategoryFilter = "all" | ForumCategory;
@@ -223,13 +218,9 @@ export default function BuildingForumPage() {
               options={[
                 { label: "All", value: "all" },
                 { label: "General", value: "General" },
-                { label: "Fire Safety", value: "Fire Safety" },
-                {
-                  label: "Building Facilities",
-                  value: "Building Facilities",
-                },
-                { label: "Follow-up", value: "Follow-up" },
-                { label: "Emergency Update", value: "Emergency Update" },
+                { label: "Safety", value: "Safety" },
+                { label: "Facilities", value: "Facilities" },
+                { label: "Update", value: "Update" },
               ]}
             />
 

@@ -45,3 +45,5 @@ export type ForumPostDetail = {
   replies: Reply[];
   myReaction: 1 | -1 | null;
 };
+
+export type ForumCategory = "General" | "Safety" | "Facilities" | "Update";

@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from app.api.v1.endpoints import issues
 from app.api.v1.endpoints import me
 from app.api.v1.endpoints import auth
 from app.api.v1.endpoints import buildings
@@ -21,5 +22,10 @@ api_router.include_router(
 api_router.include_router(
     me.router,
     tags=["Me"],
+)
+
+api_router.include_router(
+    issues.router,
+    tags=["Issues"],
 )
 
