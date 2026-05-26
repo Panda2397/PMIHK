@@ -14,6 +14,7 @@ app.add_middleware(
         "http://localhost:3000",
         "http://192.168.0.225:3000",
         "http://192.168.3.34:3000",
+        "http://10.14.193.122:3000"
     ],
     allow_credentials=False,
     allow_methods=["*"],

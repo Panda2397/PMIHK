@@ -112,6 +112,17 @@ export default function HomeDashboardPage() {
               description="See community discussions and follow-up cases."
               href="/forum"
             />
+            <QuickActionCard
+              title="Subsidy Checker"
+              description="Check your eligibility for government assistance programs."
+              href="/recovery/subsidy-checker"
+            />
+
+            <QuickActionCard
+              title="Mental Health Aids"
+              description="Access support and resources for mental health and well-being."
+              href="/recovery/mental-health-support"
+            />
           </div>
         </section>
 
