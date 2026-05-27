@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 
+import api from "@/src/lib/api";
 import { ForumImage } from "@/src/components/forum/ForumImage";
 import { ForumReplyForm } from "@/src/components/forum/ForumReplyForm";
 import { StatusBadge, TypeBadge } from "@/src/components/issues/IssueBadges";
 import { formatDateTime } from "@/src/lib/formatDateTime";
+import type { IssueType } from "@/src/types/issues";
 
 type IssueReply = {
   id: number;
@@ -19,24 +22,28 @@ type IssueReply = {
   createdAt: string;
 };
 
-type IssueDetail = {
+type LinkedIssue = {
   id: number;
   title: string;
+  issueType: IssueType;
+  isSolved: boolean;
+  postedAt: string;
+};
+
+type IssueDetail = {
+  id: number;
+  buildingId: number;
+  blockId: number;
+  title: string;
   description: string;
-  issueType:
-    | "Fire Hazard"
-    | "Blocked Escape Route"
-    | "Fire Equipment Problem"
-    | "Electrical / Utility Risk"
-    | "Structural / Facility Damage"
-    | "Suspicious / Dangerous Behaviour"
-    | "Environmental / Hygiene Problem"
-    | "Emergency Access Obstruction"
-    | "Water Leakage / Flooding"
-    | "Other";
+  issueType: IssueType;
+  urgency: "Low" | "Medium" | "High";
+  locationNote?: string | null;
   isSolved: boolean;
   sameIssueCount: number;
+  myConfirmation: boolean;
   imageUrl?: string | null;
+  parentIssueId?: number | null;
   postedAt: string;
   updatedAt: string;
   author: {
@@ -52,103 +59,166 @@ type IssueDetail = {
     name: string;
   };
   replies: IssueReply[];
-};
-
-const mockIssue: IssueDetail = {
-  id: 101,
-  title: "Smoke door left open on 12/F",
-  description:
-    "The smoke door near the lift lobby has been left open repeatedly during evening hours. This may affect fire compartmentation and smoke control during emergency evacuation.",
-  issueType: "Fire Hazard",
-  isSolved: false,
-  sameIssueCount: 8,
-  imageUrl:
-    "https://images.unsplash.com/photo-1504208434309-cb69f4fe52b0?w=1200&q=80&auto=format&fit=crop",
-  postedAt: "2026-04-20T10:30:00",
-  updatedAt: "2026-04-26T14:20:00",
-  author: {
-    id: null,
-    name: "Anonymous",
-  },
-  building: {
-    id: 69,
-    name: "Tai Wo Estate",
-  },
-  block: {
-    id: 1512,
-    name: "Fook Wo House",
-  },
-  replies: [
-    {
-      id: 1,
-      author: {
-        id: 6,
-        name: "harry",
-      },
-      content:
-        "I saw this yesterday too. The door was still open at around 8pm.",
-      createdAt: "2026-04-21T19:40:00",
-    },
-  ],
+  followUpIssues: LinkedIssue[];
 };
 
 export default function BlockIssueDetailPage() {
   const params = useParams();
 
-  const buildingId = String(params.buildingId);
-  const blockId = String(params.blockId);
+  const buildingId = Number(params.buildingId);
+  const blockId = Number(params.blockId);
+  const issueId = Number(params.issueId);
 
-  const [issue, setIssue] = useState<IssueDetail>(mockIssue);
+  const [issue, setIssue] = useState<IssueDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [replyContent, setReplyContent] = useState("");
   const [isReplying, setIsReplying] = useState(false);
-  const [hasConfirmed, setHasConfirmed] = useState(false);
+  const [isUpdatingSameIssue, setIsUpdatingSameIssue] = useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [showConfirmationModal, setShowConfirmationModal] = useState(false);
+  const imageSrc = issue?.imageUrl
+    ? `${api.defaults.baseURL?.replace("/api/v1", "")}${issue.imageUrl}`
+    : null;
 
-  function handleSameIssue() {
-    setIssue((prev) => ({
-      ...prev,
-      sameIssueCount: hasConfirmed
-        ? Math.max(0, prev.sameIssueCount - 1)
-        : prev.sameIssueCount + 1,
-    }));
+  useEffect(() => {
+    async function fetchIssue() {
+      try {
+        setIsLoading(true);
 
-    setHasConfirmed((prev) => !prev);
+        const response = await api.get(
+          `/buildings/${buildingId}/blocks/${blockId}/issues/${issueId}`,
+        );
+
+        setIssue(response.data);
+      } catch (error) {
+        console.error(error);
+        toast.error("Failed to load issue.");
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    if (buildingId && blockId && issueId) {
+      fetchIssue();
+    }
+  }, [buildingId, blockId, issueId]);
+
+  async function refreshIssue() {
+    const response = await api.get(
+      `/buildings/${buildingId}/blocks/${blockId}/issues/${issueId}`,
+    );
+
+    setIssue(response.data);
   }
 
-  function handleToggleSolved() {
-    setIssue((prev) => ({
-      ...prev,
-      isSolved: !prev.isSolved,
-      updatedAt: new Date().toISOString(),
-    }));
+  async function handleSameIssue() {
+    if (!issue) return;
+
+    try {
+      setIsUpdatingSameIssue(true);
+
+      const response = await api.post(
+        `/buildings/${buildingId}/blocks/${blockId}/issues/${issue.id}/same`,
+      );
+
+      setIssue((prev) =>
+        prev
+          ? {
+              ...prev,
+              sameIssueCount: response.data.sameIssueCount,
+              myConfirmation: response.data.myConfirmation,
+            }
+          : prev,
+      );
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update confirmation.");
+    } finally {
+      setIsUpdatingSameIssue(false);
+    }
   }
 
-  function handleSubmitReply(event: React.FormEvent) {
+  async function handleToggleSolved() {
+    if (!issue) return;
+
+    try {
+      setIsUpdatingStatus(true);
+
+      const response = await api.post(
+        `/buildings/${buildingId}/blocks/${blockId}/issues/${issue.id}/status`,
+        {
+          isSolved: !issue.isSolved,
+        },
+      );
+
+      setIssue((prev) =>
+        prev
+          ? {
+              ...prev,
+              isSolved: response.data.isSolved,
+              updatedAt: response.data.updatedAt,
+            }
+          : prev,
+      );
+
+      toast.success(response.data.isSolved ? "Marked solved." : "Reopened.");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update issue status.");
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  }
+
+  async function handleSubmitReply(event: React.FormEvent) {
     event.preventDefault();
 
     const content = replyContent.trim();
-    if (!content) return;
 
-    setIsReplying(true);
+    if (!content) {
+      toast.error("Please enter a reply.");
+      return;
+    }
 
-    setIssue((prev) => ({
-      ...prev,
-      replies: [
-        ...prev.replies,
+    try {
+      setIsReplying(true);
+
+      await api.post(
+        `/buildings/${buildingId}/blocks/${blockId}/issues/${issueId}/replies`,
         {
-          id: Date.now(),
-          author: {
-            id: 6,
-            name: "Current User",
-          },
           content,
-          createdAt: new Date().toISOString(),
         },
-      ],
-      updatedAt: new Date().toISOString(),
-    }));
+      );
 
-    setReplyContent("");
-    setIsReplying(false);
+      setReplyContent("");
+      toast.success("Reply posted.");
+      await refreshIssue();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to post reply.");
+    } finally {
+      setIsReplying(false);
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
+        <div className="mx-auto max-w-4xl rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+          Loading issue...
+        </div>
+      </main>
+    );
+  }
+
+  if (!issue) {
+    return (
+      <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
+        <div className="mx-auto max-w-4xl rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+          Issue not found.
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -170,17 +240,36 @@ export default function BlockIssueDetailPage() {
               <div className="mt-5 flex flex-wrap items-center gap-2">
                 <StatusBadge isSolved={issue.isSolved} />
                 <TypeBadge type={issue.issueType} />
+
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${
+                    issue.urgency === "High"
+                      ? "bg-red-100 text-red-700"
+                      : issue.urgency === "Medium"
+                        ? "bg-orange-100 text-orange-700"
+                        : "bg-green-100 text-green-700"
+                  }`}
+                >
+                  {issue.urgency} urgency
+                </span>
               </div>
 
               <h1 className="mt-4 text-3xl font-bold leading-tight text-gray-900">
                 {issue.title}
               </h1>
+
+              {issue.locationNote && (
+                <p className="mt-2 text-sm text-gray-500">
+                  Location: {issue.locationNote}
+                </p>
+              )}
             </div>
 
             <button
               type="button"
               onClick={handleToggleSolved}
-              className={`shrink-0 rounded-2xl px-4 py-2.5 text-sm font-semibold transition ${
+              disabled={isUpdatingStatus}
+              className={`shrink-0 rounded-2xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-60 ${
                 issue.isSolved
                   ? "border border-gray-300 bg-white text-gray-800 hover:bg-gray-100"
                   : "bg-green-50 text-green-700 ring-1 ring-green-200 hover:bg-green-100"
@@ -190,9 +279,7 @@ export default function BlockIssueDetailPage() {
             </button>
           </div>
 
-          {issue.imageUrl && (
-            <ForumImage imageSrc={issue.imageUrl} alt={issue.title} />
-          )}
+          {imageSrc && <ForumImage imageSrc={imageSrc} alt={issue.title} />}
 
           <div className="mt-5 rounded-2xl bg-gray-50 p-4">
             <p className="whitespace-pre-line text-sm leading-7 text-gray-700">
@@ -213,8 +300,9 @@ export default function BlockIssueDetailPage() {
             <button
               type="button"
               onClick={handleSameIssue}
-              className={`group rounded-2xl border px-4 py-4 text-left transition ${
-                hasConfirmed
+              disabled={isUpdatingSameIssue}
+              className={`group rounded-2xl border px-4 py-4 text-left transition disabled:opacity-60 ${
+                issue.myConfirmation
                   ? "border-orange-200 bg-orange-50"
                   : "border-gray-200 bg-white hover:bg-gray-50"
               }`}
@@ -222,7 +310,7 @@ export default function BlockIssueDetailPage() {
               <div className="flex items-center gap-3">
                 <div
                   className={`flex h-10 w-10 items-center justify-center rounded-full ${
-                    hasConfirmed
+                    issue.myConfirmation
                       ? "bg-orange-100 text-orange-700"
                       : "bg-gray-100 text-gray-700 group-hover:bg-gray-200"
                   }`}
@@ -235,14 +323,16 @@ export default function BlockIssueDetailPage() {
                     Same Issue
                   </p>
                   <p className="text-xs text-gray-500">
-                    {hasConfirmed ? "Confirmed by you" : "Confirm this report"}
+                    {issue.myConfirmation
+                      ? "Confirmed by you"
+                      : `${issue.sameIssueCount} confirmations`}
                   </p>
                 </div>
               </div>
             </button>
 
             <Link
-              href={`/reports/new?buildingId=${buildingId}&blockId=${blockId}&duplicateIssueId=${issue.id}`}
+              href={`/buildings/${buildingId}/blocks/${blockId}/issues/new?parentIssueId=${issue.id}`}
               className="rounded-2xl border border-gray-200 bg-white px-4 py-4 transition hover:bg-gray-50"
             >
               <div className="flex items-center gap-3">
@@ -252,29 +342,65 @@ export default function BlockIssueDetailPage() {
 
                 <div>
                   <p className="text-sm font-semibold text-gray-900">
-                    Follow-up
+                    Follow-up Issue
                   </p>
-                  <p className="text-xs text-gray-500">Add more evidence</p>
+                  <p className="text-xs text-gray-500">Create linked issue</p>
                 </div>
               </div>
             </Link>
 
-            <Link
-              href={`/buildings/${buildingId}/blocks/${blockId}/forum/new`}
-              className="rounded-2xl border border-gray-200 bg-white px-4 py-4 transition hover:bg-gray-50"
+            <button
+              type="button"
+              onClick={() => setShowConfirmationModal(true)}
+              className="rounded-2xl border border-gray-200 bg-white px-4 py-4 text-left transition hover:bg-gray-50"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-50 text-purple-700">
-                  <ChatIcon />
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-50 text-orange-700">
+                  📷
                 </div>
 
                 <div>
-                  <p className="text-sm font-semibold text-gray-900">Discuss</p>
-                  <p className="text-xs text-gray-500">Open forum post</p>
+                  <p className="text-sm font-semibold text-gray-900">
+                    Confirm with Photo
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    View or upload evidence
+                  </p>
                 </div>
               </div>
-            </Link>
+            </button>
           </div>
+
+          {issue.followUpIssues.length > 0 && (
+            <section className="mt-5 rounded-2xl bg-gray-50 p-4">
+              <p className="text-sm font-semibold text-gray-900">
+                Linked Follow-up Issues
+              </p>
+
+              <div className="mt-3 space-y-2">
+                {issue.followUpIssues.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/buildings/${buildingId}/blocks/${blockId}/issues/${item.id}`}
+                    className="block rounded-2xl border border-gray-200 bg-white p-3 transition hover:bg-gray-50"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge isSolved={item.isSolved} />
+                      <TypeBadge type={item.issueType} />
+                    </div>
+
+                    <p className="mt-2 text-sm font-semibold text-gray-900">
+                      {item.title}
+                    </p>
+
+                    <p className="mt-1 text-xs text-gray-500">
+                      Posted {formatDateTime(item.postedAt)}
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
         </section>
 
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -307,6 +433,26 @@ export default function BlockIssueDetailPage() {
             )}
           </div>
         </section>
+
+        {showConfirmationModal && issue && (
+          <IssueConfirmationModal
+            buildingId={buildingId}
+            blockId={blockId}
+            issueId={issue.id}
+            onClose={() => setShowConfirmationModal(false)}
+            onSubmitted={(sameIssueCount) => {
+              setIssue((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      sameIssueCount,
+                      myConfirmation: true,
+                    }
+                  : prev,
+              );
+            }}
+          />
+        )}
       </div>
     </main>
   );
@@ -407,6 +553,184 @@ function IssueReplyCard({ reply }: { reply: IssueReply }) {
         <p className="mt-2 whitespace-pre-line text-sm leading-6 text-gray-700">
           {reply.content}
         </p>
+      </div>
+    </div>
+  );
+}
+
+function IssueConfirmationModal({
+  buildingId,
+  blockId,
+  issueId,
+  onClose,
+  onSubmitted,
+}: {
+  buildingId: number;
+  blockId: number;
+  issueId: number;
+  onClose: () => void;
+  onSubmitted: (sameIssueCount: number) => void;
+}) {
+  const [items, setItems] = useState<
+    Array<{
+      id: number;
+      note: string | null;
+      imageUrl: string | null;
+      createdAt: string;
+      author: {
+        id: number;
+        name: string;
+      };
+    }>
+  >([]);
+
+  const [note, setNote] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    fetchConfirmations();
+  }, []);
+
+  async function fetchConfirmations() {
+    const response = await api.get(
+      `/buildings/${buildingId}/blocks/${blockId}/issues/${issueId}/confirmations`,
+    );
+
+    setItems(response.data.items);
+  }
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+
+    try {
+      setIsSubmitting(true);
+
+      const formData = new FormData();
+      formData.append("note", note.trim());
+
+      if (imageFile) {
+        formData.append("image", imageFile);
+      }
+
+      const response = await api.post(
+        `/buildings/${buildingId}/blocks/${blockId}/issues/${issueId}/confirmations`,
+        formData,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        },
+      );
+
+      toast.success("Confirmation submitted.");
+      onSubmitted(response.data.sameIssueCount);
+
+      setNote("");
+      setImageFile(null);
+      await fetchConfirmations();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to submit confirmation.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  function toImageSrc(imageUrl: string) {
+    return `${api.defaults.baseURL?.replace("/api/v1", "")}${imageUrl}`;
+  }
+
+  return (
+    <div className="fixed inset-0 z-[3000] flex items-end justify-center bg-black/40 px-4 pb-4 sm:items-center sm:pb-0">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-gray-500">
+              Same Issue Evidence
+            </p>
+            <h2 className="mt-1 text-2xl font-bold text-gray-900">
+              Confirm with Photo
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-200"
+          >
+            ✕
+          </button>
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="mt-5 rounded-2xl border border-gray-200 bg-gray-50 p-4"
+        >
+          <textarea
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            rows={3}
+            placeholder="Add a short note, e.g. Same issue seen on 13/F today..."
+            className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus:border-black"
+          />
+
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}
+            className="mt-3 block w-full text-sm text-gray-600"
+          />
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="mt-3 rounded-2xl bg-black px-5 py-3 text-sm font-semibold text-white disabled:bg-gray-400"
+          >
+            {isSubmitting ? "Submitting..." : "Submit Confirmation"}
+          </button>
+        </form>
+
+        <div className="mt-5 space-y-3">
+          {items.length === 0 ? (
+            <div className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-500">
+              No confirmation photos yet.
+            </div>
+          ) : (
+            items.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-2xl border border-gray-200 bg-white p-4"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold text-gray-900">
+                    {item.author.name}
+                  </p>
+
+                  <p className="text-xs text-gray-500">
+                    {formatDateTime(item.createdAt)}
+                  </p>
+                </div>
+
+                {item.note && (
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-gray-700">
+                    {item.note}
+                  </p>
+                )}
+
+                {item.imageUrl && (
+                  <div className="mt-3 overflow-hidden rounded-2xl border border-gray-200 bg-black/5">
+                    <img
+                      src={toImageSrc(item.imageUrl)}
+                      alt="Issue confirmation evidence"
+                      className="max-h-[360px] w-full object-contain"
+                    />
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </div>
   );

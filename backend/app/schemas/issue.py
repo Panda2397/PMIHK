@@ -8,6 +8,7 @@ class IssueCreate(BaseModel):
     issueType: str
     urgency: str = "medium"
     floor: str | None = None
+    isAnonymous: bool = False
     locationNote: str | None = None
     imageUrls: list[str] = []
 
@@ -21,5 +22,16 @@ class IssueResponse(BaseModel):
     issueType: str
     urgency: str
     isSolved: bool
+    isAnonymous: bool
+    locationNote: str | None
+    imageUrl: str | None
+    sameIssueCount: int
     createdAt: datetime
     updatedAt: datetime | None
+
+class IssueStatusUpdate(BaseModel):
+    isSolved: bool
+
+
+class IssueReplyCreate(BaseModel):
+    content: str

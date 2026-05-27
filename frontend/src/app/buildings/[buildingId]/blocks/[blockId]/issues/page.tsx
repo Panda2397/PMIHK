@@ -99,7 +99,7 @@ export default function BlockIssuesPage() {
     });
 
     return next;
-  }, [search, timeFilter, solvedFilter, sortFilter]);
+  }, [issues, search, timeFilter, solvedFilter, sortFilter]);
 
   const openCount = issues.filter((issue) => !issue.isSolved).length;
   const solvedCount = issues.filter((issue) => issue.isSolved).length;
@@ -162,9 +162,7 @@ export default function BlockIssuesPage() {
             </div>
 
             <Link
-              href={`/reports/new?buildingId=${buildingId}&blockId=${blockId}&buildingName=${encodeURIComponent(
-                buildingName,
-              )}&blockName=${encodeURIComponent(blockName)}`}
+              href={`/buildings/${buildingId}/blocks/${blockId}/issues/new`}
             >
               <button className="rounded-2xl bg-black px-5 py-3 text-sm font-semibold text-white hover:bg-gray-800">
                 Report Issue

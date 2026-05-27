@@ -13,6 +13,9 @@ from app.models.issue import Issue
 from app.models.forum import ForumPost
 from app.models.forum_reply import ForumReply
 from app.models.forum_reaction import ForumPostReaction, ForumReplyReaction
+from app.models.issue_reply import IssueReply
+from app.models.issue_confirmation import IssueConfirmation
+
 
 import os
 from dotenv import load_dotenv

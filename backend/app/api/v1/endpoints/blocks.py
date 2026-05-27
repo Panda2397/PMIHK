@@ -9,7 +9,6 @@ from app.models.building import Building
 from app.models.building_block import BuildingBlock
 from app.models.issue import Issue
 from app.models.forum import ForumPost
-from app.schemas.issue import IssueCreate
 from app.schemas.forum import ForumPostCreate
 from app.core.dependencies import get_current_user
 from app.models.user import User
@@ -103,100 +102,6 @@ def get_block_detail(
         "summary": {
             "activeIssues": active_issues,
             "forumPosts": forum_posts,
-        },
-    }
-
-
-@router.get("/buildings/{building_id}/blocks/{block_id}/issues")
-def get_block_issues(
-    building_id: int,
-    block_id: int,
-    status: str = Query("all"),
-    issue_type: str | None = None,
-    page: int = 1,
-    page_size: int = 20,
-    db: Session = Depends(get_db),
-):
-    get_block_or_404(db, building_id, block_id)
-
-    query = db.query(Issue).filter(
-        Issue.building_id == building_id,
-        Issue.block_id == block_id,
-    )
-
-    if status == "open":
-        query = query.filter(Issue.is_solved == False)
-    elif status == "solved":
-        query = query.filter(Issue.is_solved == True)
-
-    if issue_type:
-        query = query.filter(Issue.issue_type == issue_type)
-
-    total = query.count()
-
-    issues = (
-        query.order_by(Issue.updated_at.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
-    )
-
-    return {
-        "items": [
-            {
-                "id": issue.id,
-                "buildingId": issue.building_id,
-                "blockId": issue.block_id,
-                "title": issue.title,
-                "description": issue.description,
-                "issueType": issue.issue_type,
-                "urgency": issue.urgency,
-                "isSolved": issue.is_solved,
-                "createdAt": issue.created_at,
-                "updatedAt": issue.updated_at,
-            }
-            for issue in issues
-        ],
-        "page": page,
-        "pageSize": page_size,
-        "total": total,
-    }
-
-
-@router.post("/buildings/{building_id}/blocks/{block_id}/issues")
-def create_block_issue(
-    building_id: int,
-    block_id: int,
-    payload: IssueCreate,
-    db: Session = Depends(get_db),
-):
-    get_block_or_404(db, building_id, block_id)
-
-    # TEMP until auth is connected
-    current_user_id = 1
-
-    issue = Issue(
-        building_id=building_id,
-        block_id=block_id,
-        user_id=current_user_id,
-        title=payload.title,
-        description=payload.description,
-        issue_type=payload.issueType,
-        urgency=payload.urgency,
-        is_solved=False,
-    )
-
-    db.add(issue)
-    db.commit()
-    db.refresh(issue)
-
-    return {
-        "message": "Block issue created",
-        "issue": {
-            "id": issue.id,
-            "buildingId": issue.building_id,
-            "blockId": issue.block_id,
-            "title": issue.title,
         },
     }
 

@@ -17,9 +17,22 @@ export type BuildingIssue = {
   postedAt: string;
   updatedAt: string;
   issueType: IssueType;
+  isAnonymous: boolean;
+  authorName: string;
+  followUpIssues: BuildingIssue[];
+  myConfirmation: boolean;
+  urgency: "Low" | "Medium" | "High";
   isSolved: boolean;
   imageUrl?: string;
   sameIssueCount: number;
+};
+
+type LinkedIssue = {
+  id: number;
+  title: string;
+  issueType: IssueType;
+  isSolved: boolean;
+  postedAt: string;
 };
 
 export type TimeFilter = "all" | "7d" | "30d";

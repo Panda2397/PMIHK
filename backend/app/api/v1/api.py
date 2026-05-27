@@ -4,6 +4,7 @@ from app.api.v1.endpoints import me
 from app.api.v1.endpoints import auth
 from app.api.v1.endpoints import buildings
 from app.api.v1.endpoints import blocks
+from app.api.v1.endpoints import buildingIssues
 
 
 
@@ -29,3 +30,7 @@ api_router.include_router(
     tags=["Issues"],
 )
 
+api_router.include_router(
+    buildingIssues.router,
+    tags=["Building Issues"],
+)

@@ -123,6 +123,12 @@ export default function HomeDashboardPage() {
               description="Access support and resources for mental health and well-being."
               href="/recovery/mental-health-support"
             />
+
+            <QuickActionCard
+              title="Emergency Dashboard"
+              description="Access real-time emergency information and updates."
+              href="/emergency"
+            />
           </div>
         </section>
 

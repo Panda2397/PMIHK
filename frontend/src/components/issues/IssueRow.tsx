@@ -61,7 +61,7 @@ export function IssueRow({
             {issue.sameIssueCount} confirmations
           </div>
 
-          <div className="flex gap-2">
+          {/* <div className="flex gap-2">
             <button className="rounded-xl bg-black px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800">
               Same Issue
             </button>
@@ -71,7 +71,7 @@ export function IssueRow({
                 Follow Up
               </button>
             </Link>
-          </div>
+          </div> */}
         </div>
       </div>
     </div>
