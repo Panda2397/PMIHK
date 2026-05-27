@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import api from "@/src/lib/api";
+import { Building } from "@/src/types/building";
 
 type ReactionValue = 1 | -1 | null;
 
@@ -37,23 +38,26 @@ export default function BuildingForumPage() {
   const params = useParams();
   const buildingId = Number(params.buildingId);
 
-  const buildingName = "Wang Tau Hom Estate";
-
   const [posts, setPosts] = useState<ForumPost[]>([]);
   const [search, setSearch] = useState("");
   const [blockFilter, setBlockFilter] = useState<BlockFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [sortFilter, setSortFilter] = useState<SortFilter>("latest");
   const [isLoading, setIsLoading] = useState(false);
+  const [building, setBuilding] = useState<Building | null>(null);
 
   useEffect(() => {
-    async function fetchPosts() {
+    async function fetchPostsAndBuilding() {
       try {
         setIsLoading(true);
 
-        const response = await api.get(`/buildings/${buildingId}/forum`);
+        const [forumResponse, buildingResponse] = await Promise.all([
+          api.get(`/buildings/${buildingId}/forum`),
+          api.get(`/buildings/${buildingId}`),
+        ]);
 
-        setPosts(response.data.items);
+        setPosts(forumResponse.data.items);
+        setBuilding(buildingResponse.data);
       } catch (error) {
         console.error(error);
       } finally {
@@ -62,7 +66,7 @@ export default function BuildingForumPage() {
     }
 
     if (buildingId) {
-      fetchPosts();
+      fetchPostsAndBuilding();
     }
   }, [buildingId]);
 
@@ -140,6 +144,8 @@ export default function BuildingForumPage() {
       console.error(error);
     }
   }
+
+  const buildingName = building?.name || "Building Forum";
 
   return (
     <main className="min-h-screen bg-[#f8fafc] px-3 pb-32 pt-4 text-black sm:px-4">
@@ -286,37 +292,37 @@ function ForumRow({
         <VoteControl post={post} onReact={handleReactToPost} />
 
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {post.block ? (
-              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700">
+              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
                 {post.block.name}
               </span>
             ) : (
-              <span className="rounded-full bg-gray-900 px-2.5 py-0.5 text-[11px] font-medium text-white">
+              <span className="rounded-full bg-gray-900 px-2.5 py-0.5 text-xs font-medium text-white">
                 Building-wide
               </span>
             )}
 
             {post.isPinned && (
-              <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-[11px] font-medium text-orange-700">
+              <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-medium text-orange-700">
                 Pinned
               </span>
             )}
 
-            <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-medium text-gray-700">
+            <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700">
               {post.postType}
             </span>
           </div>
 
-          <h2 className="mt-3 text-[15px] font-semibold leading-6 text-gray-900 sm:text-base">
+          <h2 className="pl-1 mt-3 text-[15px] font-semibold leading-6 text-gray-900 sm:text-base">
             {post.title}
           </h2>
 
-          <p className="mt-1.5 line-clamp-2 text-sm leading-6 text-gray-600">
+          <p className="pl-1 mt-1.5 line-clamp-2 text-sm leading-6 text-gray-600">
             {post.content}
           </p>
 
-          <div className="mt-2 text-xs text-gray-500 sm:text-sm">
+          <div className="pl-1 mt-2 text-xs text-gray-500 sm:text-sm">
             <div>By {post.authorName}</div>
 
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
@@ -392,9 +398,7 @@ function ArrowIcon({ className = "" }: { className?: string }) {
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl bg-gray-50 p-3 sm:p-4">
-      <p className="text-[11px] font-medium text-gray-500 sm:text-xs">
-        {label}
-      </p>
+      <p className="text-xs font-medium text-gray-500 sm:text-xs">{label}</p>
       <p className="mt-1.5 text-xl font-bold text-gray-900 sm:text-2xl">
         {value}
       </p>

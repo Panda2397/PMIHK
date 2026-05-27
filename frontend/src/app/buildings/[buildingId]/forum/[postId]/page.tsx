@@ -219,7 +219,7 @@ export default function BuildingForumPostDetailPage() {
                       {post.building.name}
                     </Link>
 
-                    {post.block && (
+                    {/* {post.block?.id && (
                       <>
                         <span>·</span>
                         <Link
@@ -229,7 +229,7 @@ export default function BuildingForumPostDetailPage() {
                           {post.block.name}
                         </Link>
                       </>
-                    )}
+                    )} */}
 
                     <span>·</span>
                     <span>Updated {formatDateTime(post.updatedAt)}</span>

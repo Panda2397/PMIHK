@@ -35,21 +35,31 @@ export function IssueRow({
             )}
           </div>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-gray-900">
-                {issue.title}
-              </h2>
+          <div className="min-w-0 flex-2 gap-2">
+            <div className="flex items-center gap-2">
+              {issue.block ? (
+                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700">
+                  {issue.block.name}
+                </span>
+              ) : (
+                <span className="rounded-full bg-gray-900 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                  Building-wide
+                </span>
+              )}
 
               <StatusBadge isSolved={issue.isSolved} />
               <TypeBadge type={issue.issueType} />
             </div>
-
-            <p className="mt-2 line-clamp-2 text-sm leading-6 text-gray-600">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="pl-1 text-base font-semibold text-gray-900">
+                {issue.title}
+              </h2>
+            </div>
+            <p className="pl-1 mt-2 line-clamp-2 text-sm leading-6 text-gray-600">
               {issue.description}
             </p>
 
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500">
+            <div className="pl-1 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500">
               <span>Posted: {formatDateTime(issue.postedAt)}</span>
               <span>Updated: {formatDateTime(issue.updatedAt)}</span>
             </div>

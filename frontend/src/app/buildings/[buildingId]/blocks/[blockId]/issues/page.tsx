@@ -150,7 +150,7 @@ export default function BlockIssuesPage() {
                   href={`/buildings/${buildingId}/blocks/${blockId}/forum`}
                   className="hover:text-black hover:underline"
                 >
-                  Block Forum
+                  Go To Block Forum
                 </Link>
               </div>
 

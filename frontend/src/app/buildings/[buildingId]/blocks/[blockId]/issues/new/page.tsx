@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 
 import api from "@/src/lib/api";
 import type { IssueType } from "@/src/types/issues";
 import type { BlockDetail } from "@/src/types/blocks";
+import { LinkIcon } from "@/src/components/issues/LinkIcon";
 
 type UrgencyLevel = "Low" | "Medium" | "High";
 
@@ -24,6 +25,13 @@ const issueTypes: IssueType[] = [
   "Other",
 ];
 
+type ParentIssue = {
+  id: number;
+  title: string;
+  issueType: string;
+  isSolved: boolean;
+  description: string;
+};
 const urgencyLevels: UrgencyLevel[] = ["Low", "Medium", "High"];
 
 export default function NewBlockIssuePage() {
@@ -43,6 +51,11 @@ export default function NewBlockIssuePage() {
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const searchParams = useSearchParams();
+  const parentIssueId = searchParams.get("parentIssueId");
+
+  const [parentIssue, setParentIssue] = useState<ParentIssue | null>(null);
 
   const imagePreviewUrl = useMemo(() => {
     if (!imageFile) return null;
@@ -67,6 +80,27 @@ export default function NewBlockIssuePage() {
       fetchBlock();
     }
   }, [buildingId, blockId]);
+
+  useEffect(() => {
+    async function fetchParentIssue() {
+      if (!parentIssueId) return;
+
+      try {
+        const response = await api.get(
+          `/buildings/${buildingId}/blocks/${blockId}/issues/${parentIssueId}`,
+        );
+
+        setParentIssue(response.data);
+      } catch (error) {
+        console.error(error);
+        toast.error("Failed to load parent issue.");
+      }
+    }
+
+    if (buildingId && blockId && parentIssueId) {
+      fetchParentIssue();
+    }
+  }, [buildingId, blockId, parentIssueId]);
 
   function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -111,6 +145,10 @@ export default function NewBlockIssuePage() {
       formData.append("urgency", urgency);
       formData.append("locationNote", locationNote.trim());
       formData.append("isAnonymous", String(isAnonymous));
+
+      if (parentIssueId) {
+        formData.append("parentIssueId", parentIssueId);
+      }
 
       if (imageFile) {
         formData.append("image", imageFile);
@@ -177,10 +215,51 @@ export default function NewBlockIssuePage() {
           </div>
 
           <p className="mt-3 text-sm leading-6 text-gray-600">
-            Report a safety, facility, or emergency-related issue for this
-            specific block.
+            {parentIssueId
+              ? "Submit a follow-up report linked to an existing issue."
+              : "Report a safety, facility, or emergency-related issue."}
           </p>
         </section>
+
+        {parentIssue && (
+          <section className="rounded-3xl border border-blue-200 bg-blue-50 p-5 shadow-sm">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-blue-700 shadow-sm">
+                <LinkIcon />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-blue-900">
+                  Creating follow-up issue
+                </p>
+
+                <h2 className="mt-1 text-lg font-bold text-gray-900">
+                  {parentIssue.title}
+                </h2>
+
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-blue-700">
+                    {parentIssue.issueType}
+                  </span>
+
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-medium ${
+                      parentIssue.isSolved
+                        ? "bg-green-100 text-green-700"
+                        : "bg-orange-100 text-orange-700"
+                    }`}
+                  >
+                    {parentIssue.isSolved ? "Solved" : "Open"}
+                  </span>
+                </div>
+
+                <p className="mt-3 line-clamp-2 text-sm leading-6 text-blue-800">
+                  {parentIssue.description}
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
 
         <form
           onSubmit={handleSubmit}

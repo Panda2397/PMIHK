@@ -19,25 +19,6 @@ from app.schemas.forum_reply import ForumReplyCreate
 router = APIRouter()
 
 
-@router.get("/buildings/{building_id}")
-def get_building_detail(
-    building_id: int,
-    db: Session = Depends(get_db),
-):
-    building = db.query(Building).filter(Building.id == building_id).first()
-
-    if not building:
-        raise HTTPException(status_code=404, detail="Building not found")
-
-    return {
-        "id": building.id,
-        "name": building.name_en,
-        "nameZhHant": building.name_zh_hant,
-        "district": building.district_en,
-        "region": building.region_en,
-        "latitude": building.latitude,
-        "longitude": building.longitude,
-    }
 
 @router.get("/buildings/map")
 def get_buildings_map(db: Session = Depends(get_db)):
@@ -69,6 +50,48 @@ def get_buildings_map(db: Session = Depends(get_db)):
                 ],
             }
             for b in buildings
+        ]
+    }
+
+@router.get("/buildings/{building_id}")
+def get_building_detail(
+    building_id: int,
+    db: Session = Depends(get_db),
+):
+    building = db.query(Building).filter(Building.id == building_id).first()
+
+    if not building:
+        raise HTTPException(status_code=404, detail="Building not found")
+
+    return {
+        "id": building.id,
+        "name": building.name_en,
+        "nameZhHant": building.name_zh_hant,
+        "district": building.district_en,
+        "region": building.region_en,
+        "latitude": building.latitude,
+        "longitude": building.longitude,
+    }
+
+@router.get("/buildings/{building_id}/blocks")
+def get_building_blocks(
+    building_id: int,
+    db: Session = Depends(get_db),
+):
+    blocks = (
+        db.query(BuildingBlock)
+        .filter(BuildingBlock.building_id == building_id)
+        .order_by(BuildingBlock.name_en.asc())
+        .all()
+    )
+
+    return {
+        "items": [
+            {
+                "id": block.id,
+                "name": block.name_en,
+            }
+            for block in blocks
         ]
     }
 

@@ -23,6 +23,10 @@ export type BuildingIssue = {
   myConfirmation: boolean;
   urgency: "Low" | "Medium" | "High";
   isSolved: boolean;
+  block?: {
+    id: number;
+    name: string;
+  };
   imageUrl?: string;
   sameIssueCount: number;
 };

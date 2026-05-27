@@ -14,6 +14,7 @@ import type {
 } from "@/src/types/issues";
 import { IssueRow } from "@/src/components/issues/IssueRow";
 import { FilterSelect, StatCard } from "@/src/components/issues/IssueFilters";
+import { BlockChooserCard } from "@/src/components/building/BlockChooserCard";
 
 type BuildingDetail = {
   id: number;
@@ -125,11 +126,21 @@ export default function BuildingIssuesPage() {
               </p>
             </div>
 
-            <Link href={`/buildings/${buildingId}/issues/new`}>
-              <button className="rounded-2xl bg-black px-5 py-3 text-sm font-semibold text-white hover:bg-gray-800">
-                Report Building Issue
-              </button>
-            </Link>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <Link
+                href={`/buildings/${buildingId}/issues/new`}
+                className="rounded-2xl border border-gray-200 bg-white px-4 py-4 transition hover:bg-gray-50"
+              >
+                <p className="text-sm font-semibold text-gray-900">
+                  Report Building Issue
+                </p>
+                <p className="mt-1 text-xs text-gray-500">
+                  Create estate-wide issue
+                </p>
+              </Link>
+
+              <BlockChooserCard buildingId={buildingId} mode="issues" />
+            </div>
           </div>
 
           <div className="mt-5 grid grid-cols-3 gap-3">

@@ -61,7 +61,8 @@ def get_block_issues(
     get_block_or_404(db, building_id, block_id)
 
     issues = (
-        db.query(Issue)
+        db.query(Issue, BuildingBlock)
+        .outerjoin(BuildingBlock, Issue.block_id == BuildingBlock.id)
         .filter(
             Issue.building_id == building_id,
             Issue.block_id == block_id,
@@ -83,9 +84,13 @@ def get_block_issues(
                 "locationNote": issue.location_note,
                 "isSolved": issue.is_solved,
                 "imageUrl": issue.image_url,
+                "block": {
+                    "id": block.id if block else None,
+                    "name": block.name_en if block else None,
+                },
                 "sameIssueCount": issue.same_issue_count,
             }
-            for issue in issues
+            for issue, block in issues
         ]
     }
 
