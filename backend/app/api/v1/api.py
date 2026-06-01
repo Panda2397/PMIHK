@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from app.api.v1.endpoints import shelter
 from app.api.v1.endpoints import issues
 from app.api.v1.endpoints import me
 from app.api.v1.endpoints import auth
@@ -33,4 +34,9 @@ api_router.include_router(
 api_router.include_router(
     buildingIssues.router,
     tags=["Building Issues"],
+)
+
+api_router.include_router(
+    shelter.router,
+    tags=["Shelters"],
 )

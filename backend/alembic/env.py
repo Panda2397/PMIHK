@@ -4,7 +4,6 @@ from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
 from alembic import context
-from app.core.database import Base
 
 from app.models.user import User
 from app.models.building import Building
@@ -15,7 +14,14 @@ from app.models.forum_reply import ForumReply
 from app.models.forum_reaction import ForumPostReaction, ForumReplyReaction
 from app.models.issue_reply import IssueReply
 from app.models.issue_confirmation import IssueConfirmation
+from app.models.shelter import Shelter
+from app.models.shelter_resource import ShelterResource
+from app.models.shelter_supply_offer import ShelterSupplyOffer
 
+
+from app.core.database import Base
+
+target_metadata = Base.metadata
 
 import os
 from dotenv import load_dotenv
@@ -34,7 +40,6 @@ if config.config_file_name is not None:
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
-target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
