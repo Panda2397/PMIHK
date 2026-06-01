@@ -108,27 +108,15 @@ export default function EmergencyResourcesPage() {
     return shelters
       .filter((shelter) => shelter.status === "open")
       .filter((shelter) => {
-        const material = shelter.materials.find(
-          (item) => item.type === supplyType,
-        );
+        const materials = shelter.materials ?? [];
+
+        if (materials.length === 0) return true;
+
+        const material = materials.find((item) => item.type === supplyType);
 
         if (!material) return false;
 
         return material.needed > material.available;
-      })
-      .sort((a, b) => {
-        const aMaterial = a.materials.find((item) => item.type === supplyType);
-        const bMaterial = b.materials.find((item) => item.type === supplyType);
-
-        const aRemaining = aMaterial
-          ? Math.max(0, aMaterial.needed - aMaterial.available)
-          : 0;
-
-        const bRemaining = bMaterial
-          ? Math.max(0, bMaterial.needed - bMaterial.available)
-          : 0;
-
-        return bRemaining - aRemaining;
       });
   }, [shelters, supplyType]);
 
