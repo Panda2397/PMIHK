@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEmergencyStore } from "@/src/store/useEmergencyStore";
+import { useAppStateStore } from "@/src/store/useAppStateStore";
 
 export default function EmergencyPage() {
-  const isEmergencyMode = useEmergencyStore((s) => s.isEmergencyMode);
-  const activeIncident = useEmergencyStore((s) => s.activeIncident);
-  const clearEmergencyMode = useEmergencyStore((s) => s.clearEmergencyMode);
+  const isEmergencyMode = useAppStateStore((s) => s.appMode) === "emergency";
+  const activeIncident = useAppStateStore((s) => s.emergencyMessage);
+  const clearEmergencyMode = useAppStateStore((s) => s.clearEmergencyMode);
 
   if (!isEmergencyMode || !activeIncident) {
     return (
@@ -47,22 +47,11 @@ export default function EmergencyPage() {
           <p className="text-sm font-medium text-red-100">
             Emergency Mode Active
           </p>
-          <h1 className="mt-1 text-3xl font-bold">{activeIncident.title}</h1>
-          <p className="mt-3 text-sm leading-6 text-red-50">
-            {activeIncident.description}
-          </p>
+          <h1 className="mt-1 text-3xl font-bold">Emergency Mode Activated</h1>
+          <p className="mt-3 text-sm leading-6 text-red-50">{activeIncident}</p>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <Badge text={activeIncident.type.toUpperCase()} />
-            <Badge
-              text={`Severity: ${activeIncident.severity.toUpperCase()}`}
-            />
-            {activeIncident.buildingName && (
-              <Badge text={activeIncident.buildingName} />
-            )}
-            {activeIncident.district && (
-              <Badge text={activeIncident.district} />
-            )}
+            <Badge text="Fire" />
           </div>
         </section>
 
@@ -108,7 +97,7 @@ export default function EmergencyPage() {
 
           <button
             type="button"
-            onClick={clearEmergencyMode}
+            onClick={() => clearEmergencyMode()}
             className="mt-5 rounded-2xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100"
           >
             Exit Demo Emergency Mode

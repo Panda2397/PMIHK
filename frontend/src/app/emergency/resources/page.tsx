@@ -3,6 +3,8 @@
 import { useMemo, useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import api from "@/src/lib/api";
+
+import Link from "next/link";
 type SupplyType =
   | "All"
   | "Water"
@@ -18,7 +20,6 @@ type ShelterMaterial = {
   type: SupplyType;
   available: number;
   needed: number;
-  unit: string;
 };
 
 type Shelter = {
@@ -30,6 +31,7 @@ type Shelter = {
   currentOccupancy: number;
   latitude: number | null;
   longitude: number | null;
+  isOwner: boolean;
   materials: ShelterMaterial[];
 };
 
@@ -52,17 +54,36 @@ export default function EmergencyResourcesPage() {
   const [newShelterLongitude, setNewShelterLongitude] = useState("");
 
   const [supplyType, setSupplyType] = useState<SupplyType>("Water");
-  const [quantity, setQuantity] = useState("");
+  const [quantity, setQuantity] = useState<number | "">("");
   const [availabilityTime, setAvailabilityTime] = useState("");
   const [note, setNote] = useState("");
   const [selectedShelterId, setSelectedShelterId] = useState<number | null>(
     null,
   );
 
+  const [occupancyShelter, setOccupancyShelter] = useState<Shelter | null>(
+    null,
+  );
+  const [occupancyMode, setOccupancyMode] = useState<"enter" | "leave">(
+    "enter",
+  );
+  const [occupancyCount, setOccupancyCount] = useState("1");
+  const [isUpdatingOccupancy, setIsUpdatingOccupancy] = useState(false);
+
+  const [managingShelter, setManagingShelter] = useState<Shelter | null>(null);
+  const [isDeletingShelter, setIsDeletingShelter] = useState(false);
+
   const [viewingShelter, setViewingShelter] = useState<Shelter | null>(null);
 
   const [shelters, setShelters] = useState<Shelter[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  const [checkShelter, setCheckShelter] = useState<Shelter | null>(null);
+  const [checkMode, setCheckMode] = useState<"check-in" | "check-out">(
+    "check-in",
+  );
+  const [checkCount, setCheckCount] = useState("1");
+  const [isChecking, setIsChecking] = useState(false);
 
   const [showCreateShelterModal, setShowCreateShelterModal] = useState(false);
   const [isCreatingShelter, setIsCreatingShelter] = useState(false);
@@ -71,38 +92,114 @@ export default function EmergencyResourcesPage() {
   const [newShelterDistrict, setNewShelterDistrict] = useState("");
   const [newShelterCapacity, setNewShelterCapacity] = useState("");
 
-  const [requestedSupplyType, setRequestedSupplyType] =
-    useState<SupplyType>("Water");
-  const [requestUrgency, setRequestUrgency] = useState<
-    "Low" | "Medium" | "High"
-  >("Medium");
-  const [requestQuantity, setRequestQuantity] = useState("");
-  const [requestLocation, setRequestLocation] = useState("");
-  const [requestDeliveryPreference, setRequestDeliveryPreference] = useState(
-    "Pick up from shelter",
-  );
-  const [requestNote, setRequestNote] = useState("");
-  const [selectedRequestShelterId, setSelectedRequestShelterId] = useState<
-    number | null
-  >(null);
+  async function fetchShelters() {
+    try {
+      setIsLoading(true);
+
+      const response = await api.get("/shelters");
+      setShelters(response.data.items);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to load shelters.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   useEffect(() => {
-    async function fetchShelters() {
-      try {
-        setIsLoading(true);
-
-        const response = await api.get("/shelters");
-        setShelters(response.data.items);
-      } catch (error) {
-        console.error(error);
-        toast.error("Failed to load shelters.");
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
     fetchShelters();
   }, []);
+
+  async function handleSubmitCheck(event: React.FormEvent) {
+    event.preventDefault();
+
+    if (!checkShelter) return;
+
+    const count = Number(checkCount);
+
+    if (!count || count <= 0) {
+      toast.error("Please enter a valid number.");
+      return;
+    }
+
+    try {
+      setIsChecking(true);
+
+      await api.post(`/shelters/${checkShelter.id}/${checkMode}`, {
+        count,
+      });
+
+      toast.success(checkMode === "check-in" ? "Checked in." : "Checked out.");
+
+      setCheckShelter(null);
+      setCheckCount("1");
+      await fetchShelters();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update shelter occupancy.");
+    } finally {
+      setIsChecking(false);
+    }
+  }
+
+  async function handleUpdateOccupancy(event: React.FormEvent) {
+    event.preventDefault();
+
+    if (!occupancyShelter) return;
+
+    const count = Number(occupancyCount);
+
+    if (!count || count <= 0) {
+      toast.error("Please enter a valid number.");
+      return;
+    }
+
+    try {
+      setIsUpdatingOccupancy(true);
+
+      await api.post(`/shelters/${occupancyShelter.id}/${occupancyMode}`, {
+        count,
+      });
+
+      toast.success(
+        occupancyMode === "enter"
+          ? "People added to shelter."
+          : "People removed from shelter.",
+      );
+
+      setOccupancyShelter(null);
+      setOccupancyCount("1");
+      await fetchShelters();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update occupancy.");
+    } finally {
+      setIsUpdatingOccupancy(false);
+    }
+  }
+
+  async function handleDeleteShelter(shelterId: number) {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this shelter?",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setIsDeletingShelter(true);
+
+      await api.delete(`/shelters/${shelterId}`);
+
+      toast.success("Shelter deleted.");
+      setViewingShelter(null);
+      await fetchShelters();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to delete shelter.");
+    } finally {
+      setIsDeletingShelter(false);
+    }
+  }
 
   const availableShelters = useMemo(() => {
     return shelters
@@ -173,8 +270,8 @@ export default function EmergencyResourcesPage() {
   async function handleSubmitOffer(event: React.FormEvent) {
     event.preventDefault();
 
-    if (!quantity.trim()) {
-      toast.error("Please enter quantity.");
+    if (!quantity || quantity <= 0) {
+      toast.error("Please enter a valid quantity.");
       return;
     }
 
@@ -186,8 +283,8 @@ export default function EmergencyResourcesPage() {
     try {
       await api.post(`/shelters/${selectedShelterId}/offers`, {
         resourceType: supplyType,
-        quantity: quantity.trim(),
-        availabilityTime: availabilityTime.trim() || null,
+        quantity,
+        availabilityTime: availabilityTime || null,
         note: note.trim() || null,
       });
 
@@ -218,26 +315,48 @@ export default function EmergencyResourcesPage() {
             request supplies if needed.
           </p>
 
-          <button
-            type="button"
-            onClick={() => setShowCreateShelterModal(true)}
-            className="mt-5 rounded-2xl border border-gray-200 bg-white px-4 py-4 text-left transition hover:bg-gray-50"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-50 text-green-700">
-                +
-              </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setShowCreateShelterModal(true)}
+              className="rounded-2xl border border-gray-200 bg-white px-4 py-4 text-left transition hover:bg-gray-50"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-50 text-green-700">
+                  +
+                </div>
 
-              <div>
-                <p className="text-sm font-semibold text-gray-900">
-                  Add Shelter
-                </p>
-                <p className="text-xs text-gray-500">
-                  Register a new shelter point
-                </p>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    Add Shelter
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Register a new shelter point
+                  </p>
+                </div>
               </div>
-            </div>
-          </button>
+            </button>
+
+            <Link href="/emergency/resources/dashboard">
+              <div className="h-full rounded-2xl border border-gray-200 bg-white p-4 transition hover:bg-gray-50">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-50 text-purple-700">
+                    <DashboardIcon />
+                  </div>
+
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900">
+                      Supply Dashboard
+                    </p>
+
+                    <p className="text-xs text-gray-500">
+                      Review offers and track status
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </Link>
+          </div>
         </section>
 
         <section className="rounded-3xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -311,14 +430,20 @@ export default function EmergencyResourcesPage() {
                 htmlFor="quantity"
                 className="mb-2 block text-sm font-semibold text-gray-800"
               >
-                Quantity
+                Number of Pieces
               </label>
               <input
                 id="quantity"
-                type="text"
+                type="number"
+                min={1}
+                step={1}
                 value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                placeholder="e.g. 20 bottles, 5 boxes, 12 packs"
+                onChange={(event) => {
+                  const value = event.target.value;
+
+                  setQuantity(value === "" ? "" : Number(value));
+                }}
+                placeholder="e.g. 20"
                 className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-black"
               />
             </div>
@@ -332,10 +457,9 @@ export default function EmergencyResourcesPage() {
               </label>
               <input
                 id="availabilityTime"
-                type="text"
+                type="datetime-local"
                 value={availabilityTime}
-                onChange={(e) => setAvailabilityTime(e.target.value)}
-                placeholder="e.g. Today 6pm-8pm"
+                onChange={(event) => setAvailabilityTime(event.target.value)}
                 className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-black"
               />
             </div>
@@ -429,6 +553,11 @@ export default function EmergencyResourcesPage() {
 
                           <div className="mt-3 flex flex-wrap gap-2">
                             {shelter.materials
+                              .sort((a, b) => {
+                                const aNeed = a.needed - a.available;
+                                const bNeed = b.needed - b.available;
+                                return bNeed - aNeed;
+                              })
                               .filter((item) => item.needed > item.available)
                               .slice(0, 3)
                               .map((item) => (
@@ -437,7 +566,7 @@ export default function EmergencyResourcesPage() {
                                   className="rounded-full bg-orange-50 px-3 py-1 text-xs font-medium text-orange-700"
                                 >
                                   Need {item.needed - item.available}{" "}
-                                  {item.unit} {item.type}
+                                  {item.type}
                                 </span>
                               ))}
                           </div>
@@ -483,6 +612,38 @@ export default function EmergencyResourcesPage() {
                           {occupancyRate}% occupied
                         </p>
                       </div>
+                      <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                        <span
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setViewingShelter(shelter);
+                          }}
+                          className="inline-flex cursor-pointer items-center justify-center rounded-2xl border border-gray-200 bg-white px-3 py-3 text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                        >
+                          View Supplies
+                        </span>
+                        <span
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setCheckMode("check-in");
+                            setCheckShelter(shelter);
+                          }}
+                          className="inline-flex cursor-pointer items-center justify-center rounded-2xl bg-green-50 px-3 py-3 text-xs font-semibold text-green-700 hover:bg-green-100"
+                        >
+                          Check In
+                        </span>
+
+                        <span
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setCheckMode("check-out");
+                            setCheckShelter(shelter);
+                          }}
+                          className="inline-flex cursor-pointer items-center justify-center rounded-2xl bg-orange-50 px-3 py-3 text-xs font-semibold text-orange-700 hover:bg-orange-100"
+                        >
+                          Check Out
+                        </span>
+                      </div>
                     </button>
                   );
                 })
@@ -490,10 +651,28 @@ export default function EmergencyResourcesPage() {
             </div>
           </div>
 
+          {checkShelter && (
+            <ShelterCheckModal
+              shelter={checkShelter}
+              mode={checkMode}
+              count={checkCount}
+              isSubmitting={isChecking}
+              onCountChange={setCheckCount}
+              onClose={() => setCheckShelter(null)}
+              onSubmit={handleSubmitCheck}
+            />
+          )}
+
           {viewingShelter && (
             <ShelterSupplyModal
               shelter={viewingShelter}
+              isDeletingShelter={isDeletingShelter}
               onClose={() => setViewingShelter(null)}
+              onManageResources={() => {
+                setManagingShelter(viewingShelter);
+                setViewingShelter(null);
+              }}
+              onDeleteShelter={() => handleDeleteShelter(viewingShelter.id)}
             />
           )}
 
@@ -514,9 +693,136 @@ export default function EmergencyResourcesPage() {
               onSubmit={handleCreateShelter}
             />
           )}
+
+          {managingShelter && (
+            <ManageShelterResourcesModal
+              shelter={managingShelter}
+              onClose={() => setManagingShelter(null)}
+              onSaved={async () => {
+                setManagingShelter(null);
+                await fetchShelters();
+              }}
+            />
+          )}
+
+          {occupancyShelter && (
+            <OccupancyModal
+              shelter={occupancyShelter}
+              mode={occupancyMode}
+              count={occupancyCount}
+              isSubmitting={isUpdatingOccupancy}
+              onCountChange={setOccupancyCount}
+              onClose={() => setOccupancyShelter(null)}
+              onSubmit={handleUpdateOccupancy}
+            />
+          )}
         </section>
       </div>
     </main>
+  );
+}
+
+function ShelterCheckModal({
+  shelter,
+  mode,
+  count,
+  isSubmitting,
+  onCountChange,
+  onClose,
+  onSubmit,
+}: {
+  shelter: Shelter;
+  mode: "check-in" | "check-out";
+  count: string;
+  isSubmitting: boolean;
+  onCountChange: (value: string) => void;
+  onClose: () => void;
+  onSubmit: (event: React.FormEvent) => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-[3200] flex items-end justify-center bg-black/40 px-4 pb-4 sm:items-center sm:pb-0">
+      <form
+        onSubmit={onSubmit}
+        className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-gray-500">
+              Shelter Occupancy
+            </p>
+            <h2 className="mt-1 text-2xl font-bold text-gray-900">
+              {mode === "check-in" ? "Check In" : "Check Out"}
+            </h2>
+            <p className="mt-1 text-sm text-gray-500">{shelter.name}</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-sm font-bold text-gray-700 hover:bg-gray-200"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="mt-5 rounded-2xl bg-gray-50 p-4 text-sm text-gray-600">
+          Current occupancy:{" "}
+          <span className="font-semibold text-gray-900">
+            {shelter.currentOccupancy}/{shelter.capacity}
+          </span>
+        </div>
+
+        <div className="mt-4">
+          <label className="mb-2 block text-sm font-semibold text-gray-800">
+            Number of people
+          </label>
+
+          <input
+            type="number"
+            min={1}
+            value={count}
+            onChange={(event) => onCountChange(event.target.value)}
+            className="w-full rounded-2xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-black"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className={`mt-5 w-full rounded-2xl px-5 py-3 text-sm font-semibold text-white disabled:bg-gray-400 ${
+            mode === "check-in"
+              ? "bg-green-600 hover:bg-green-700"
+              : "bg-orange-500 hover:bg-orange-600"
+          }`}
+        >
+          {isSubmitting
+            ? "Updating..."
+            : mode === "check-in"
+              ? "Confirm Check In"
+              : "Confirm Check Out"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function DashboardIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+    >
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="4" rx="1.5" />
+      <rect x="14" y="10" width="7" height="11" rx="1.5" />
+      <rect x="3" y="13" width="7" height="8" rx="1.5" />
+    </svg>
   );
 }
 
@@ -658,6 +964,167 @@ function CreateShelterModal({
   );
 }
 
+function ManageShelterResourcesModal({
+  shelter,
+  onClose,
+  onSaved,
+}: {
+  shelter: Shelter;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const resourceTypes: SupplyType[] = supplyTypes.filter(
+    (type) => type !== "All",
+  );
+  const [rows, setRows] = useState<ShelterMaterial[]>(
+    resourceTypes.map((type) => {
+      const existing = shelter.materials.find((item) => item.type === type);
+      return {
+        type,
+        available: existing?.available ?? 0,
+        needed: existing?.needed ?? 0,
+      };
+    }),
+  );
+
+  const [isSaving, setIsSaving] = useState(false);
+
+  function updateRow(
+    type: SupplyType,
+    field: "available" | "needed",
+    value: string,
+  ) {
+    setRows((prev) =>
+      prev.map((row) =>
+        row.type === type
+          ? {
+              ...row,
+              [field]: Number(value) || 0,
+            }
+          : row,
+      ),
+    );
+  }
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+
+    try {
+      setIsSaving(true);
+
+      await api.put(`/shelters/${shelter.id}/resources`, {
+        resources: rows.map((row) => ({
+          resourceType: row.type,
+          availableQuantity: row.available,
+          neededQuantity: row.needed,
+        })),
+      });
+
+      toast.success("Shelter resources updated.");
+      onSaved();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update resources.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[3100] flex items-end justify-center bg-black/40 px-4 pb-4 sm:items-center sm:pb-0">
+      <form
+        onSubmit={handleSubmit}
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-gray-500">Shelter Manager</p>
+            <h2 className="mt-1 text-2xl font-bold text-gray-900">
+              Manage Resources
+            </h2>
+            <p className="mt-1 text-sm text-gray-500">{shelter.name}</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-sm font-bold text-gray-700 hover:bg-gray-200"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="mt-5 space-y-3">
+          {rows.map((row) => {
+            const remaining = Math.max(0, row.needed - row.available);
+
+            return (
+              <div
+                key={row.type}
+                className="rounded-2xl border border-gray-200 bg-gray-50 p-4"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-bold text-gray-900">{row.type}</p>
+
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      remaining > 0
+                        ? "bg-orange-100 text-orange-700"
+                        : "bg-green-100 text-green-700"
+                    }`}
+                  >
+                    {remaining > 0 ? `${remaining} needed` : "Enough"}
+                  </span>
+                </div>
+
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-gray-600">
+                      Available
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={row.available}
+                      onChange={(event) =>
+                        updateRow(row.type, "available", event.target.value)
+                      }
+                      className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus:border-black"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-gray-600">
+                      Needed
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={row.needed}
+                      onChange={(event) =>
+                        updateRow(row.type, "needed", event.target.value)
+                      }
+                      className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus:border-black"
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="mt-5 w-full rounded-2xl bg-black px-5 py-3 text-sm font-semibold text-white hover:bg-gray-800 disabled:bg-gray-400"
+        >
+          {isSaving ? "Saving..." : "Save Resources"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
 function ShelterStatusBadge({ status }: { status: Shelter["status"] }) {
   const style =
     status === "open"
@@ -684,10 +1151,29 @@ function ResourceStat({ label, value }: { label: string; value: string }) {
 function ShelterSupplyModal({
   shelter,
   onClose,
+  isDeletingShelter,
+  onManageResources,
+  onDeleteShelter,
 }: {
   shelter: Shelter;
   onClose: () => void;
+  isDeletingShelter: boolean;
+  onManageResources: () => void;
+  onDeleteShelter: () => void;
 }) {
+  const resourceOrder: SupplyType[] = [
+    "Water",
+    "Food",
+    "Medicine",
+    "Clothing",
+    "Blanket",
+    "Baby Supplies",
+    "Hygiene",
+    "Power Bank",
+  ];
+  const sortedMaterials = [...shelter.materials].sort(
+    (a, b) => resourceOrder.indexOf(a.type) - resourceOrder.indexOf(b.type),
+  );
   return (
     <div className="fixed inset-0 z-[3000] flex items-end justify-center bg-black/40 px-4 pb-4 sm:items-center sm:pb-0">
       <div className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl">
@@ -734,8 +1220,27 @@ function ShelterSupplyModal({
           </div>
         </div>
 
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={onManageResources}
+            className="rounded-2xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100"
+          >
+            Manage Resources
+          </button>
+
+          <button
+            type="button"
+            onClick={onDeleteShelter}
+            disabled={isDeletingShelter}
+            className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60"
+          >
+            {isDeletingShelter ? "Deleting..." : "Delete Shelter"}
+          </button>
+        </div>
+
         <div className="mt-5 space-y-3">
-          {shelter.materials.map((material) => {
+          {sortedMaterials.map((material) => {
             const fulfilledPercent =
               material.needed === 0
                 ? 100
@@ -757,8 +1262,7 @@ function ShelterSupplyModal({
                       {material.type}
                     </p>
                     <p className="mt-1 text-xs text-gray-500">
-                      Need {material.needed} {material.unit} · Have{" "}
-                      {material.available} {material.unit}
+                      Need {material.needed} pcs · Have {material.available} pcs
                     </p>
                   </div>
 

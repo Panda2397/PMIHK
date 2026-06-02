@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { useEmergencyStore } from "@/src/store/useEmergencyStore";
+import {} from "@/src/store/useEmergencyStore";
+import { useAppStateStore } from "@/src/store/useAppStateStore";
 
 const MapView = dynamic(() => import("@/src/components/map/MapView"), {
   ssr: false,
@@ -11,7 +12,7 @@ const MapView = dynamic(() => import("@/src/components/map/MapView"), {
 
 export default function MapPage() {
   const pathname = usePathname();
-  const isEmergencyMode = useEmergencyStore((s) => s.isEmergencyMode);
+  const isEmergencyMode = useAppStateStore((s) => s.appMode) === "emergency";
   const [mapKey, setMapKey] = useState(0);
 
   useEffect(() => {

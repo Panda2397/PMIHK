@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from app.api.v1.endpoints import app_status
 from app.api.v1.endpoints import shelter
 from app.api.v1.endpoints import issues
 from app.api.v1.endpoints import me
@@ -39,4 +40,9 @@ api_router.include_router(
 api_router.include_router(
     shelter.router,
     tags=["Shelters"],
+)
+
+api_router.include_router(
+    app_status.router,
+    tags=["App Status"],
 )

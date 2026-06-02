@@ -9,7 +9,7 @@ class ShelterSupplyOffer(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
 
     resource_type = Column(String, nullable=False)
-    quantity = Column(String, nullable=False)
+    quantity = Column(Integer, nullable=False)
     availability_time = Column(String, nullable=True)
     note = Column(Text, nullable=True)
 

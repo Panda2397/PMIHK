@@ -4,13 +4,46 @@ import Link from "next/link";
 import { useUserStore } from "@/src/store/useUserStore";
 import { useEmergencyStore } from "@/src/store/useEmergencyStore";
 import toast from "react-hot-toast";
+import { useAppStateStore } from "@/src/store/useAppStateStore";
+import { useEffect, useState } from "react";
+import { api } from "@/src/lib/api";
 export default function HomeDashboardPage() {
   const user = useUserStore((s) => s.user);
 
+  const { appMode, emergencyMessage, setEmergencyMessage, fetchAppStatus } =
+    useAppStateStore();
+
+  useEffect(() => {
+    fetchAppStatus();
+  }, [fetchAppStatus]);
+
   const userName = user ? user.fullName : "Resident";
   const role = user ? user.role : undefined;
-  const setEmergencyMode = useEmergencyStore((s) => s.setEmergencyMode);
-  const isEmergencyMode = useEmergencyStore((s) => s.isEmergencyMode);
+  const [isUpdatingMode, setIsUpdatingMode] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+
+  async function handleToggleEmergencyMode() {
+    const nextMode = appMode === "emergency" ? "normal" : "emergency";
+
+    try {
+      setIsUpdatingMode(true);
+
+      await api.put("/app-status", {
+        mode: nextMode,
+        message:
+          nextMode === "emergency"
+            ? emergencyMessage || "Emergency mode activated."
+            : null,
+      });
+
+      await fetchAppStatus();
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setIsUpdatingMode(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-24 pt-5 text-black">
       <div className="mx-auto max-w-md space-y-5">
@@ -28,31 +61,6 @@ export default function HomeDashboardPage() {
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black text-lg font-semibold text-white">
             {userName.charAt(0)}
           </div>
-
-          <button
-            onClick={() => {
-              setEmergencyMode({
-                id: 1,
-                title: "Fire Incident Near Tai Po Estate",
-                description:
-                  "Emergency response is active for a reported fire nearby.",
-                type: "fire",
-                severity: "high",
-                buildingId: 1,
-                buildingName: "Tai Po Estate",
-                district: "Tai Po",
-                updatedAt: new Date().toISOString(),
-              });
-              toast.success("Demo emergency mode activated");
-              toast.success(
-                isEmergencyMode
-                  ? "Emergency mode is now active"
-                  : "Emergency mode deactivated",
-              );
-            }}
-          >
-            Enter Demo Emergency Mode
-          </button>
         </section>
 
         <section className="rounded-3xl bg-black p-5 text-white shadow-lg">
@@ -84,6 +92,57 @@ export default function HomeDashboardPage() {
               </button>
             </Link>
           </div>
+        </section>
+
+        <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-500">System Mode</p>
+
+              <h2 className="mt-1 text-2xl font-bold text-gray-900">
+                {appMode === "emergency"
+                  ? "Emergency Mode Active"
+                  : "Normal Mode"}
+              </h2>
+
+              <p className="mt-2 text-sm leading-6 text-gray-600">
+                Toggle emergency mode globally for all users.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleToggleEmergencyMode}
+              disabled={isUpdatingMode}
+              className={`rounded-2xl px-5 py-3 text-sm font-semibold text-white transition disabled:bg-gray-400 ${
+                appMode === "emergency"
+                  ? "bg-gray-900 hover:bg-gray-800"
+                  : "bg-red-600 hover:bg-red-700"
+              }`}
+            >
+              {isUpdatingMode
+                ? "Updating..."
+                : appMode === "emergency"
+                  ? "Exit Emergency Mode"
+                  : "Enter Emergency Mode"}
+            </button>
+          </div>
+
+          {appMode !== "emergency" && (
+            <div className="mt-4">
+              <label className="mb-2 block text-sm font-semibold text-gray-800">
+                Emergency Message
+              </label>
+
+              <textarea
+                value={statusMessage}
+                onChange={(event) => setStatusMessage(event.target.value)}
+                rows={3}
+                placeholder="e.g. Fire incident reported near Tai Po Estate."
+                className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus:border-black"
+              />
+            </div>
+          )}
         </section>
 
         <section>

@@ -2,7 +2,6 @@ import axios from "axios";
 import { useAuthStore } from "../store/useAuthStore";
 import { useUserStore } from "../store/useUserStore";
 import toast from "react-hot-toast";
-import { useRouter } from "next/router";
 
 function getBaseURL() {
   if (typeof window === "undefined") {

@@ -1,11 +1,12 @@
 
-from sqlalchemy import Column, Integer, String, Float, DateTime, func
+from sqlalchemy import Column, ForeignKey, Integer, String, Float, DateTime, func
 from app.core.database import Base
 
 class Shelter(Base):
     __tablename__ = "shelters"
 
     id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     name = Column(String, nullable=False)
     district = Column(String, nullable=False)
     status = Column(String, nullable=False, default="open")

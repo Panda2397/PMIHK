@@ -1,0 +1,53 @@
+import { create } from "zustand";
+import { api } from "../lib/api";
+
+type AppMode = "normal" | "emergency";
+
+type AppStateStore = {
+  appMode: AppMode;
+  emergencyMessage: string | null;
+
+  setAppMode: (mode: AppMode) => void;
+  setEmergencyMessage: (message: string | null) => void;
+
+  fetchAppStatus: () => Promise<void>;
+};
+
+export const useAppStateStore = create<AppStateStore>((set) => ({
+  appMode: "normal",
+  emergencyMessage: null,
+
+  clearEmergencyMode: async () => {
+    await api.put("/app-status", {
+      mode: "normal",
+      message: null,
+    });
+    set({
+      appMode: "normal",
+      emergencyMessage: null,
+    });
+  },
+
+  setAppMode: (mode) =>
+    set({
+      appMode: mode,
+    }),
+
+  setEmergencyMessage: (message) =>
+    set({
+      emergencyMessage: message,
+    }),
+
+  fetchAppStatus: async () => {
+    try {
+      const response = await api.get("/app-status");
+
+      set({
+        appMode: response.data.mode,
+        emergencyMessage: response.data.message,
+      });
+    } catch (error) {
+      console.error(error);
+    }
+  },
+}));

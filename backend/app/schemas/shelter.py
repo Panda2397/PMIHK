@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from sqlalchemy import Integer
 
 class ShelterResourceUpdateItem(BaseModel):
     resourceType: str
@@ -13,7 +14,7 @@ class ShelterResourceUpdate(BaseModel):
 
 class ShelterSupplyOfferCreate(BaseModel):
     resourceType: str
-    quantity: str
+    quantity: int
     availabilityTime: str | None = None
     note: str | None = None
 
@@ -38,3 +39,12 @@ class ShelterUpdate(BaseModel):
     latitude: float | None = None
     longitude: float | None = None
 
+
+class ShelterOccupancyChange(BaseModel):
+    count: int = 1
+
+class ShelterCheckInOut(BaseModel):
+    count: int = 1
+
+class ShelterOfferStatusUpdate(BaseModel):
+    status: str

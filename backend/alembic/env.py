@@ -17,6 +17,7 @@ from app.models.issue_confirmation import IssueConfirmation
 from app.models.shelter import Shelter
 from app.models.shelter_resource import ShelterResource
 from app.models.shelter_supply_offer import ShelterSupplyOffer
+from app.models.app_status import AppStatus
 
 
 from app.core.database import Base
