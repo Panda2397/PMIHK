@@ -10,6 +10,7 @@ import {
   useMap,
 } from "react-leaflet";
 import L from "leaflet";
+import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import "leaflet/dist/leaflet.css";
 import MapLegend from "@/src/components/map/MapLegend";
@@ -18,8 +19,10 @@ import { api } from "@/src/lib/api";
 
 function EmergencySheetContent({
   selectedPin,
+  onResolveHazard,
 }: {
-  selectedPin: MapPin | null;
+  selectedPin: MapPin | EmergencyPin | null;
+  onResolveHazard: (incidentId: number) => Promise<void>;
 }) {
   if (!selectedPin) {
     return (
@@ -232,8 +235,13 @@ function EmergencySheetContent({
 export type PinType = "shelter" | "estate" | "hospital" | "hazard";
 
 export type MapViewProps = {
-  mode?: "view" | "select-building" | "emergency" | "select-affected-building";
-  onSelectBuilding?: (building: MapPin) => void;
+  mode?:
+    | "view"
+    | "select-building"
+    | "emergency"
+    | "select-affected-building"
+    | "add-shelter";
+  onSelectBuilding?: (building: MapPin | EmergencyPin) => void;
 };
 
 type BuildingBlock = {
@@ -254,6 +262,37 @@ export type MapPin = {
   buildingId?: number;
   blocks?: BuildingBlock[];
 };
+
+type HazardPin = {
+  id: number;
+  type: "estate";
+  name: string;
+  incidentType: string;
+  title: string;
+  description: string | null;
+  buildingId: number;
+  blockId: number | null;
+  issueId: number | null;
+  position: [number, number];
+  status: "active" | "resolved";
+  createdAt: string;
+  district?: string;
+  incidentId: number;
+  isHazard: true;
+};
+
+type ShelterPin = {
+  id: number;
+  type: "shelter";
+  name: string;
+  district: string;
+  status: "open" | "full" | "closed";
+  capacity: number;
+  currentOccupancy: number;
+  position: [number, number];
+};
+
+type EmergencyPin = HazardPin | ShelterPin;
 
 type LatLngTuple = [number, number];
 
@@ -317,36 +356,6 @@ const fallbackEstatePins: MapPin[] = [
   },
 ];
 
-const emergencyPins: MapPin[] = [
-  {
-    id: 1001,
-    type: "shelter",
-    name: "Tai Po Temporary Shelter",
-    position: [22.4478, 114.1685],
-    description: "Temporary shelter point.",
-    district: "Tai Po",
-    remainingSupplies: "Water: Medium, Food: Low",
-  },
-  {
-    id: 1002,
-    type: "hospital",
-    name: "Alice Ho Miu Ling Nethersole Hospital",
-    position: [22.4586, 114.1743],
-    description: "Nearby hospital.",
-    district: "Tai Po",
-  },
-  {
-    id: 1003,
-    type: "estate",
-    name: "Fu Heng Estate",
-    position: [22.4568, 114.1692],
-    description: "Nearby public estate.",
-    district: "Tai Po",
-    riskLevel: "Medium",
-    buildingId: 2,
-  },
-];
-
 function haversineDistance(a: LatLngTuple, b: LatLngTuple) {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const R = 6371;
@@ -383,13 +392,25 @@ export default function MapView({
   onSelectBuilding,
 }: MapViewProps) {
   const [search, setSearch] = useState("");
-  const [selectedPin, setSelectedPin] = useState<MapPin | null>(null);
+  const [selectedPin, setSelectedPin] = useState<MapPin | EmergencyPin | null>(
+    null,
+  );
   const [activeCategory, setActiveCategory] = useState<PinType | null>(null);
   const SHEET_TOPS = {
     collapsed: 75,
     mid: 50,
     expanded: 15,
   };
+
+  const center: LatLngTuple = [22.4507, 114.1648];
+
+  const [emergencyPins, setEmergencyPins] = useState<EmergencyPin[]>([]);
+
+  const [showAddShelterModal, setShowAddShelterModal] = useState(false);
+  const [newShelterPosition, setNewShelterPosition] =
+    useState<LatLngTuple>(center);
+
+  const router = useRouter();
 
   const [sheetTop, setSheetTop] = useState(SHEET_TOPS.collapsed);
   const [isDragging, setIsDragging] = useState(false);
@@ -413,9 +434,9 @@ export default function MapView({
 
   const [isLoadingBuildings, setIsLoadingBuildings] = useState(false);
 
-  const [showBlocksModal, setShowBlocksModal] = useState(false);
+  const [isLoadingMap, setIsLoadingMap] = useState(false);
 
-  const center: LatLngTuple = [22.4507, 114.1648];
+  const [showBlocksModal, setShowBlocksModal] = useState(false);
 
   const [mapKey, setMapKey] = useState(0);
 
@@ -554,6 +575,21 @@ export default function MapView({
     );
   }
 
+  async function handleResolveHazard(incidentId: number) {
+    try {
+      await api.patch(`/emergency/incidents/${incidentId}/status`, {
+        status: "resolved",
+      });
+
+      toast.success("Hazard marked as resolved.");
+      setSelectedPin(null);
+      await fetchEmergencyMap();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to resolve hazard.");
+    }
+  }
+
   function handleCategoryClick(category: PinType) {
     setActiveCategory(category);
 
@@ -579,7 +615,7 @@ export default function MapView({
     );
   }
 
-  function handlePinClick(pin: MapPin) {
+  function handlePinClick(pin: MapPin | EmergencyPin) {
     if (mode === "select-building" || mode === "select-affected-building") {
       if (pin.type !== "estate") {
         toast.error("Please select a building.");
@@ -617,6 +653,28 @@ export default function MapView({
       );
     });
   }, [estatePins, search]);
+
+  async function fetchEmergencyMap() {
+    try {
+      setIsLoadingMap(true);
+
+      const response = await api.get("/emergency/map");
+
+      const nextHazards: HazardPin[] = response.data.hazards ?? [];
+      const nextShelters: ShelterPin[] = response.data.shelters ?? [];
+
+      setEmergencyPins([...nextHazards, ...nextShelters]);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to load emergency map.");
+    } finally {
+      setIsLoadingMap(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchEmergencyMap();
+  }, []);
 
   useEffect(() => {
     const shouldFetchBuildings = mode === "view" || mode === "select-building";
@@ -689,7 +747,7 @@ export default function MapView({
     }
 
     if (mode === "select-affected-building") {
-      return emergencyPins.filter((pin) => pin.type === "estate");
+      return emergencyPins.filter((pin) => pin.type !== null);
     }
 
     if (mode === "emergency") {
@@ -697,7 +755,7 @@ export default function MapView({
     }
 
     return searchablePins;
-  }, [mode, searchablePins]);
+  }, [mode, searchablePins, emergencyPins, estatePins]);
 
   const sheetTitle = activeCategory
     ? `Nearest ${activeCategory}s`
@@ -708,7 +766,7 @@ export default function MapView({
   return (
     <div className="fixed inset-0 h-screen min-h-[100dvh] overflow-hidden bg-white overscroll-none">
       {/* Top search bar */}
-      {mode !== "select-building" && (
+      {mode !== "select-building" && mode !== "add-shelter" && (
         <div>
           <div className="absolute left-4 right-4 z-[1000] top-[max(1rem,env(safe-area-inset-top))]">
             <div className="flex items-center gap-3 rounded-full bg-white px-4 py-3 shadow-lg">
@@ -776,6 +834,20 @@ export default function MapView({
         </div>
       )}
 
+      {mode === "emergency" && (
+        <button
+          type="button"
+          onClick={() => {
+            setShowAddShelterModal(true);
+            setNewShelterPosition(center);
+            setFlyToLocation(center);
+          }}
+          className="absolute right-4 top-36 z-[1200] rounded-2xl bg-black px-4 py-3 text-sm font-semibold text-white shadow-lg"
+        >
+          + Shelter
+        </button>
+      )}
+
       {/* Map */}
       <MapContainer
         center={center}
@@ -789,27 +861,65 @@ export default function MapView({
           url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
         />
 
-        {visiblePins.map((pin) => (
+        {mode === "add-shelter" && (
           <Marker
-            key={pin.id}
-            position={pin.position}
-            icon={markerIcons[pin.type]}
+            position={newShelterPosition}
+            draggable
+            icon={markerIcons.shelter}
             eventHandlers={{
-              click: () => handlePinClick(pin),
+              dragend: (event) => {
+                const marker = event.target;
+                const pos = marker.getLatLng();
+
+                setNewShelterPosition([pos.lat, pos.lng]);
+              },
             }}
           >
-            {mode === "view" && (
-              <Popup>
-                <div className="min-w-[180px]">
-                  <p className="font-semibold">{pin.name}</p>
-                  <p className="mt-1 text-sm text-gray-600 capitalize">
-                    {pin.type}
-                  </p>
-                </div>
-              </Popup>
-            )}
+            <Popup>Drag this marker to the shelter location</Popup>
           </Marker>
-        ))}
+        )}
+
+        {showAddShelterModal && newShelterPosition && (
+          <Marker
+            position={newShelterPosition}
+            draggable
+            icon={markerIcons.shelter}
+            eventHandlers={{
+              dragend: (event) => {
+                const marker = event.target;
+                const position = marker.getLatLng();
+
+                setNewShelterPosition([position.lat, position.lng]);
+              },
+            }}
+          >
+            <Popup>Drag to shelter location</Popup>
+          </Marker>
+        )}
+
+        {mode !== "select-building" &&
+          visiblePins.map((pin) => (
+            <Marker
+              key={pin.id}
+              position={pin.position}
+              icon={markerIcons[pin.type]}
+              eventHandlers={{
+                click: () => handlePinClick(pin),
+              }}
+            >
+              {mode === "view" ||
+                (mode === "emergency" && (
+                  <Popup>
+                    <div className="min-w-[180px]">
+                      <p className="font-semibold">{pin.name}</p>
+                      <p className="mt-1 text-sm text-gray-600 capitalize">
+                        {pin.type}
+                      </p>
+                    </div>
+                  </Popup>
+                ))}
+            </Marker>
+          ))}
 
         {showUserLocation && userLocation && (
           <>
@@ -835,8 +945,52 @@ export default function MapView({
         )}
       </MapContainer>
 
+      {mode === "add-shelter" && (
+        <div className="absolute left-4 right-4 top-20 z-[1200] rounded-3xl bg-white p-4 shadow-xl">
+          <p className="text-sm font-medium text-gray-500">
+            Add Shelter Location
+          </p>
+
+          <h2 className="mt-1 text-xl font-bold text-gray-900">
+            Drag the green marker
+          </h2>
+
+          <p className="mt-2 text-sm text-gray-600">
+            Selected: {newShelterPosition[0].toFixed(6)},{" "}
+            {newShelterPosition[1].toFixed(6)}
+          </p>
+
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.setItem(
+                  "selectedShelterLocation",
+                  JSON.stringify(newShelterPosition),
+                );
+
+                localStorage.setItem("reopenCreateShelterModal", "true");
+
+                router.back();
+              }}
+              className="rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white"
+            >
+              Confirm Location
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Bottom sheet */}
-      {mode !== "select-building" && (
+      {mode !== "select-building" && mode !== "add-shelter" && (
         <div
           className={`absolute bottom-0 left-0 right-0 z-[1000] rounded-t-3xl bg-white shadow-2xl ${
             isDragging ? "" : "transition-all duration-300"
@@ -887,7 +1041,10 @@ export default function MapView({
             }}
           >
             {mode === "emergency" ? (
-              <EmergencySheetContent selectedPin={selectedPin} />
+              <EmergencySheetContent
+                selectedPin={selectedPin}
+                onResolveHazard={handleResolveHazard}
+              />
             ) : activeCategory && referencePoint ? (
               <div className="space-y-4">
                 {nearestResults.length === 0 ? (
@@ -927,7 +1084,22 @@ export default function MapView({
         </div>
       )}
 
-      {showBlocksModal && selectedPin?.blocks && (
+      {showAddShelterModal && (
+        <AddShelterMapModal
+          position={newShelterPosition}
+          onClose={() => {
+            setShowAddShelterModal(false);
+            setNewShelterPosition(null);
+          }}
+          onCreated={async () => {
+            setShowAddShelterModal(false);
+            setNewShelterPosition(null);
+            await fetchEmergencyMap();
+          }}
+        />
+      )}
+
+      {showBlocksModal && selectedPin?.type === "estate" && (
         <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/40 px-4">
           {/* overlay */}
           <div
@@ -1020,6 +1192,128 @@ function Chip({
     >
       {label}
     </button>
+  );
+}
+
+function AddShelterMapModal({
+  position,
+  onClose,
+  onCreated,
+}: {
+  position: LatLngTuple | null;
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [district, setDistrict] = useState("");
+  const [capacity, setCapacity] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+
+    if (!name.trim()) {
+      toast.error("Please enter shelter name.");
+      return;
+    }
+
+    if (!district.trim()) {
+      toast.error("Please enter district.");
+      return;
+    }
+
+    if (!capacity.trim() || Number(capacity) <= 0) {
+      toast.error("Please enter valid capacity.");
+      return;
+    }
+
+    if (!position) {
+      toast.error("Please select shelter location on map.");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+
+      await api.post("/shelters", {
+        name: name.trim(),
+        district: district.trim(),
+        capacity: Number(capacity),
+        latitude: position[0],
+        longitude: position[1],
+      });
+
+      toast.success("Shelter created.");
+      onCreated();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to create shelter.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-x-4 bottom-20 z-[3000] mx-auto max-w-lg rounded-3xl bg-white p-5 shadow-2xl">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-gray-500">Emergency Map</p>
+            <h2 className="mt-1 text-2xl font-bold text-gray-900">
+              Add Shelter
+            </h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Drag the green marker to set the shelter location.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-sm font-bold text-gray-700 hover:bg-gray-200"
+          >
+            ✕
+          </button>
+        </div>
+
+        {position && (
+          <div className="rounded-2xl bg-green-50 p-3 text-xs font-medium text-green-700">
+            Location: {position[0].toFixed(6)}, {position[1].toFixed(6)}
+          </div>
+        )}
+
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="Shelter name"
+          className="w-full rounded-2xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-black"
+        />
+
+        <input
+          value={district}
+          onChange={(event) => setDistrict(event.target.value)}
+          placeholder="District"
+          className="w-full rounded-2xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-black"
+        />
+
+        <input
+          type="number"
+          min={1}
+          value={capacity}
+          onChange={(event) => setCapacity(event.target.value)}
+          placeholder="Capacity"
+          className="w-full rounded-2xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-black"
+        />
+
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="w-full rounded-2xl bg-black px-5 py-3 text-sm font-semibold text-white hover:bg-gray-800 disabled:bg-gray-400"
+        >
+          {isSubmitting ? "Creating..." : "Create Shelter"}
+        </button>
+      </form>
+    </div>
   );
 }
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { BuildingIssue } from "@/src/types/issues";
 import { formatDateTime } from "@/src/lib/formatDateTime";
 import { StatusBadge, TypeBadge } from "@/src/components/issues/IssueBadges";
+import { api } from "@/src/lib/api";
 
 export function IssueRow({
   buildingId,
@@ -28,7 +29,7 @@ export function IssueRow({
           <div className="hidden h-20 w-28 shrink-0 overflow-hidden rounded-2xl bg-gray-100 sm:block">
             {issue.imageUrl && (
               <img
-                src={issue.imageUrl}
+                src={toImageSrc(issue.imageUrl)}
                 alt={issue.title}
                 className="h-full w-full object-cover"
               />
@@ -86,4 +87,8 @@ export function IssueRow({
       </div>
     </div>
   );
+}
+
+function toImageSrc(imageUrl: string) {
+  return `${api.defaults.baseURL?.replace("/api/v1", "")}${imageUrl}`;
 }

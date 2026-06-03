@@ -15,6 +15,10 @@ class Issue(Base):
     block_id = Column(Integer, ForeignKey("building_blocks.id"), nullable=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
 
+
+    is_emergency = Column(Boolean, nullable=False, default=False)
+    people_affected = Column(String, nullable=True)
+    
     title = Column(String, nullable=False)
     description = Column(Text, nullable=False)
     issue_type = Column(String, nullable=False)

@@ -15,6 +15,8 @@ from fastapi import HTTPException, UploadFile, File, Form
 from app.models.forum_reply import ForumReply
 from app.models.forum_reaction import ForumReplyReaction
 from app.schemas.forum_reply import ForumReplyCreate
+from app.models.shelter import Shelter
+from app.models.emergency_incident import EmergencyIncident
 
 router = APIRouter()
 
@@ -72,6 +74,69 @@ def get_building_detail(
         "latitude": building.latitude,
         "longitude": building.longitude,
     }
+
+@router.get("/emergency/map")
+def get_emergency_map(db: Session = Depends(get_db)):
+    incident_rows = (
+        db.query(EmergencyIncident, Building)
+        .join(Building, EmergencyIncident.building_id == Building.id)
+        .filter(EmergencyIncident.status == "active")
+        .order_by(EmergencyIncident.created_at.desc())
+        .all()
+    )
+
+    shelters = (
+        db.query(Shelter)
+        .filter(Shelter.latitude.isnot(None))
+        .filter(Shelter.longitude.isnot(None))
+        .all()
+    )
+
+    return {
+        "hazards": [
+            {
+                "id": building.id,
+                "type": "estate",
+                "isHazard": True,
+                "incidentId": incident.id,
+                "name": building.name_en,
+                "title": incident.title,
+                "incidentType": incident.incident_type,
+                "description": incident.description,
+                "buildingId": building.id,
+                "blockId": incident.block_id,
+                "issueId": incident.issue_id,
+                "district": building.district_en,
+                "riskLevel": "High",
+                "position": [incident.latitude, incident.longitude],
+                "status": incident.status,
+                "createdAt": incident.created_at,
+                "blocks": [
+                    {
+                        "id": block.id,
+                        "name": block.name_en,
+                    }
+                    for block in building.blocks
+                ],
+            }
+            for incident, building in incident_rows
+            if incident.latitude is not None and incident.longitude is not None
+        ],
+        "shelters": [
+            {
+                "id": shelter.id,
+                "type": "shelter",
+                "name": shelter.name,
+                "district": shelter.district,
+                "status": shelter.status,
+                "capacity": shelter.capacity,
+                "currentOccupancy": shelter.current_occupancy,
+                "position": [shelter.latitude, shelter.longitude],
+            }
+            for shelter in shelters
+        ],
+    }
+
 
 @router.get("/buildings/{building_id}/blocks")
 def get_building_blocks(

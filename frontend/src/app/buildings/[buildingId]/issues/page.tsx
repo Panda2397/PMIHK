@@ -125,28 +125,43 @@ export default function BuildingIssuesPage() {
                 issues, and submit new reports for this estate.
               </p>
             </div>
-
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <Link
-                href={`/buildings/${buildingId}/issues/new`}
-                className="rounded-2xl border border-gray-200 bg-white px-4 py-4 transition hover:bg-gray-50"
-              >
-                <p className="text-sm font-semibold text-gray-900">
-                  Report Building Issue
-                </p>
-                <p className="mt-1 text-xs text-gray-500">
-                  Create estate-wide issue
-                </p>
-              </Link>
-
-              <BlockChooserCard buildingId={buildingId} mode="issues" />
+            <div className="mt-5 grid grid-cols-3 gap-3">
+              <StatCard label="Total Issues" value={String(issues.length)} />
+              <StatCard label="Open" value={String(openCount)} />
+              <StatCard label="Solved" value={String(solvedCount)} />
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-3 gap-3">
-            <StatCard label="Total Issues" value={String(issues.length)} />
-            <StatCard label="Open" value={String(openCount)} />
-            <StatCard label="Solved" value={String(solvedCount)} />
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <Link
+              href={`/buildings/${buildingId}/issues/new`}
+              className="rounded-2xl border border-gray-200 bg-white px-4 py-4 transition hover:bg-gray-50"
+            >
+              <p className="text-sm font-semibold text-gray-900">
+                Report Building Issue
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                Create estate-wide issue
+              </p>
+            </Link>
+            <Link href={`/buildings/${buildingId}/issues/emergency/new`}>
+              <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-4 transition hover:bg-red-100">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-red-700">
+                    🚨
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-red-900">
+                      Report Emergency
+                    </p>
+                    <p className="text-xs text-red-700">
+                      Fire, smoke, trapped person, urgent danger
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </Link>
+            <BlockChooserCard buildingId={buildingId} mode="issues" />
           </div>
         </section>
 

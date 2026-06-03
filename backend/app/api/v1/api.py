@@ -7,7 +7,7 @@ from app.api.v1.endpoints import auth
 from app.api.v1.endpoints import buildings
 from app.api.v1.endpoints import blocks
 from app.api.v1.endpoints import buildingIssues
-
+from app.api.v1.endpoints import emergency
 
 
 api_router = APIRouter()
@@ -45,4 +45,9 @@ api_router.include_router(
 api_router.include_router(
     app_status.router,
     tags=["App Status"],
+)
+
+api_router.include_router(
+    emergency.router,
+    tags=["Emergency"],
 )

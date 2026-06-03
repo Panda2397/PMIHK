@@ -5,6 +5,10 @@ import toast from "react-hot-toast";
 import api from "@/src/lib/api";
 
 import Link from "next/link";
+import { useRouter } from "next/dist/client/components/navigation";
+
+type LatLngTuple = [number, number];
+
 type SupplyType =
   | "All"
   | "Water"
@@ -85,12 +89,17 @@ export default function EmergencyResourcesPage() {
   const [checkCount, setCheckCount] = useState("1");
   const [isChecking, setIsChecking] = useState(false);
 
+  const [selectedPosition, setSelectedPosition] = useState<LatLngTuple | null>(
+    null,
+  );
   const [showCreateShelterModal, setShowCreateShelterModal] = useState(false);
   const [isCreatingShelter, setIsCreatingShelter] = useState(false);
 
   const [newShelterName, setNewShelterName] = useState("");
   const [newShelterDistrict, setNewShelterDistrict] = useState("");
   const [newShelterCapacity, setNewShelterCapacity] = useState("");
+
+  const router = useRouter();
 
   async function fetchShelters() {
     try {
@@ -108,6 +117,27 @@ export default function EmergencyResourcesPage() {
 
   useEffect(() => {
     fetchShelters();
+  }, []);
+
+  useEffect(() => {
+    const draft = localStorage.getItem("pendingShelterDraft");
+
+    if (draft) {
+      const parsed = JSON.parse(draft);
+
+      setNewShelterName(parsed.name ?? "");
+      setNewShelterDistrict(parsed.district ?? "");
+      setNewShelterCapacity(parsed.capacity ?? "");
+
+      setShowCreateShelterModal(true);
+    }
+
+    const selected = localStorage.getItem("selectedShelterLocation");
+
+    if (selected) {
+      setSelectedPosition(JSON.parse(selected));
+      localStorage.removeItem("selectedShelterLocation");
+    }
   }, []);
 
   async function handleSubmitCheck(event: React.FormEvent) {
@@ -242,10 +272,8 @@ export default function EmergencyResourcesPage() {
         name: newShelterName.trim(),
         district: newShelterDistrict.trim(),
         capacity: Number(newShelterCapacity),
-        latitude: newShelterLatitude.trim() ? Number(newShelterLatitude) : null,
-        longitude: newShelterLongitude.trim()
-          ? Number(newShelterLongitude)
-          : null,
+        latitude: selectedPosition?.[0] ?? null,
+        longitude: selectedPosition?.[1] ?? null,
       });
 
       toast.success("Shelter created.");
@@ -683,6 +711,9 @@ export default function EmergencyResourcesPage() {
               capacity={newShelterCapacity}
               latitude={newShelterLatitude}
               longitude={newShelterLongitude}
+              selectedPosition={selectedPosition}
+              setSelectedPostion={setSelectedPosition}
+              router={router}
               isSubmitting={isCreatingShelter}
               onNameChange={setNewShelterName}
               onDistrictChange={setNewShelterDistrict}
@@ -702,18 +733,6 @@ export default function EmergencyResourcesPage() {
                 setManagingShelter(null);
                 await fetchShelters();
               }}
-            />
-          )}
-
-          {occupancyShelter && (
-            <OccupancyModal
-              shelter={occupancyShelter}
-              mode={occupancyMode}
-              count={occupancyCount}
-              isSubmitting={isUpdatingOccupancy}
-              onCountChange={setOccupancyCount}
-              onClose={() => setOccupancyShelter(null)}
-              onSubmit={handleUpdateOccupancy}
             />
           )}
         </section>
@@ -833,6 +852,9 @@ function CreateShelterModal({
   latitude,
   longitude,
   isSubmitting,
+  selectedPosition,
+  router,
+  setSelectedPostion,
   onNameChange,
   onDistrictChange,
   onCapacityChange,
@@ -847,6 +869,9 @@ function CreateShelterModal({
   isSubmitting: boolean;
   latitude: string;
   longitude: string;
+  selectedPosition: LatLngTuple | null;
+  setSelectedPostion: (position: LatLngTuple | null) => void;
+  router: ReturnType<typeof useRouter>;
   onNameChange: (value: string) => void;
   onDistrictChange: (value: string) => void;
   onCapacityChange: (value: string) => void;
@@ -924,30 +949,43 @@ function CreateShelterModal({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-2 block text-sm font-semibold text-gray-800">
-                Latitude
+                Shelter Location
               </label>
-              <input
-                type="number"
-                step="any"
-                value={latitude}
-                onChange={(event) => onLatitudeChange(event.target.value)}
-                placeholder="e.g. 22.4501"
-                className="w-full rounded-2xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-black"
-              />
-            </div>
 
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-gray-800">
-                Longitude
-              </label>
-              <input
-                type="number"
-                step="any"
-                value={longitude}
-                onChange={(event) => onLongitudeChange(event.target.value)}
-                placeholder="e.g. 114.1645"
-                className="w-full rounded-2xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-black"
-              />
+              <button
+                type="button"
+                onClick={() => {
+                  localStorage.setItem(
+                    "pendingShelterDraft",
+                    JSON.stringify({
+                      name,
+                      district,
+                      capacity,
+                    }),
+                  );
+
+                  localStorage.setItem(
+                    "pendingShelterDraft",
+                    JSON.stringify({
+                      name,
+                      district,
+                      capacity,
+                    }),
+                  );
+
+                  router.push("/emergency/resources/add-shelter-location");
+                }}
+                className="w-full rounded-2xl border border-gray-300 bg-gray-50 px-4 py-3 text-left text-sm font-medium text-gray-800 hover:bg-gray-100"
+              >
+                📍 Select on Map
+              </button>
+
+              {selectedPosition && (
+                <div className="mt-2 rounded-xl bg-green-50 p-3 text-xs font-medium text-green-700">
+                  {selectedPosition[0].toFixed(6)},{" "}
+                  {selectedPosition[1].toFixed(6)}
+                </div>
+              )}
             </div>
           </div>
         </div>

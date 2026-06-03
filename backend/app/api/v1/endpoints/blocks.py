@@ -1,9 +1,13 @@
+from email.mime import image
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile, File
 from sqlalchemy.orm import Session
 
 import os
 from uuid import uuid4
 
+from app.models.emergency_incident import EmergencyIncident
+from app.models.app_status import AppStatus
 from app.core.database import get_db
 from app.models.building import Building
 from app.models.building_block import BuildingBlock
@@ -590,4 +594,134 @@ def react_to_forum_reply(
         "likeCount": reply.like_count,
         "dislikeCount": reply.dislike_count,
         "myReaction": new_value,
+    }
+
+@router.post("/buildings/{building_id}/blocks/{block_id}/issues/emergency")
+async def create_block_emergency_issue(
+    building_id: int,
+    block_id: int,
+    title: str = Form(...),
+    description: str = Form(...),
+    emergencyType: str = Form(...),
+    locationNote: str = Form(...),
+    peopleAffected: str = Form(""),
+    activateEmergencyMode: str = Form("true"),
+    image: UploadFile | None = File(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    
+    
+    # validate block exists
+    block = (
+        db.query(BuildingBlock)
+        .filter(
+            BuildingBlock.id == block_id,
+            BuildingBlock.building_id == building_id,
+        )
+        .first()
+    )
+
+    if not block:
+        raise HTTPException(status_code=404, detail="Block not found")
+
+    image_url = None
+    UPLOAD_DIR = "uploads/emergency"
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+    if image:
+        allowed_types = ["image/jpeg", "image/png", "image/webp"]
+
+        if image.content_type not in allowed_types:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid image type",
+            )
+
+        contents = await image.read()
+
+        if len(contents) > 5 * 1024 * 1024:
+            raise HTTPException(
+                status_code=400,
+                detail="Image too large",
+            )
+
+        ext = image.filename.split(".")[-1].lower()
+
+        filename = f"{uuid4()}.{ext}"
+
+        file_path = os.path.join(
+            UPLOAD_DIR,
+            filename,
+        )
+
+        while os.path.exists(file_path):
+            filename = f"{uuid4()}.{ext}"
+            file_path = os.path.join(
+                UPLOAD_DIR,
+                filename,
+            )
+
+        with open(file_path, "wb") as f:
+            f.write(contents)
+
+        image_url = f"/uploads/emergency/{filename}"
+
+        issue = Issue(
+            building_id=building_id,
+            block_id=block_id,
+            user_id=current_user.id,
+            title=title,
+            description=description,
+            issue_type=emergencyType,
+            urgency="High",
+            location_note=locationNote,
+            is_anonymous=False,
+            is_solved=False,
+            image_url=image_url,
+            is_emergency=True,
+            people_affected=peopleAffected or None,
+        )
+
+        db.add(issue)
+        db.flush()  # to get issue.id before commit
+
+        building = db.query(Building).filter(Building.id == building_id).first()
+        
+
+        incident = EmergencyIncident(
+            issue_id=issue.id,
+            building_id=building_id,
+            block_id=None,
+            incident_type=emergencyType,
+            title=title,
+            description=description,
+            latitude=building.latitude,
+            longitude=building.longitude,
+            status="active",
+        )
+
+        db.add(incident)
+
+        if activateEmergencyMode.lower() == "true":
+            status = db.query(AppStatus).filter(AppStatus.id == 1).first()
+
+            if not status:
+                status = AppStatus(id=1)
+                db.add(status)
+
+            status.mode = "emergency"
+            status.message = f"Emergency reported : {title}"
+
+        db.commit()
+        db.refresh(issue)
+
+    return {
+        "message": "Emergency issue created",
+        "issue": {
+            "id": issue.id,
+            "buildingId": issue.building_id,
+            "blockId": issue.block_id,
+            "title": issue.title,
+        },
     }
