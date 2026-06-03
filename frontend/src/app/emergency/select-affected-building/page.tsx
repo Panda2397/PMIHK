@@ -58,7 +58,7 @@ export default function SelectBuildingForStatusPage() {
           setSelectedBuilding({
             id: building.id,
             name: building.name,
-            buildingId: building.buildingId ?? building.id, // Use buildingId if available, otherwise fallback to id
+            buildingId: building.type === "estate" ? building.id : building.id, // Use buildingId if available, otherwise fallback to id
           });
         }}
       />

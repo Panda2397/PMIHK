@@ -35,7 +35,7 @@ export default function RootLayout({
         <Providers>
           <AppShell>
             <EmergencyModeWatcher />
-            {children}
+            <div className="pt-23">{children}</div>
           </AppShell>
         </Providers>
         <Toaster
