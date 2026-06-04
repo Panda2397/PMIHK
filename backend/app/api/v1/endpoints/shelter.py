@@ -4,6 +4,7 @@ from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Tex
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
 
+from app.services.alert_service import create_alert
 from app.core.database import Base, get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
@@ -68,6 +69,18 @@ def create_shelter(
     )
 
     db.add(shelter)
+
+    create_alert(
+        db=db,
+        title=f"Shelter opened: {shelter.name}",
+        content=(
+            f"{shelter.name} is now available in {shelter.district}.\n\n"
+            f"Capacity: {shelter.capacity} people."
+        ),
+        alert_type="Shelter",
+        priority="Medium",
+        created_by=current_user.id,
+    )
     db.commit()
     db.refresh(shelter)
 
@@ -342,6 +355,21 @@ def enter_shelter(
         raise HTTPException(status_code=400, detail="Count must be greater than 0")
 
     new_occupancy = shelter.current_occupancy + payload.count
+
+    
+    old_status = shelter.status
+    if old_status != "full" and shelter.status == "full":
+        create_alert(
+            db=db,
+            title=f"Shelter full: {shelter.name}",
+            content=(
+                f"{shelter.name} is now full.\n\n"
+                "Please check nearby shelters on the emergency map."
+            ),
+            alert_type="Shelter",
+            priority="High",
+            created_by=current_user.id,
+        )
 
     if new_occupancy > shelter.capacity:
         raise HTTPException(

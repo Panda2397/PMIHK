@@ -13,7 +13,12 @@ const MapView = dynamic(() => import("@/src/components/map/MapView"), {
 export default function MapPage() {
   const pathname = usePathname();
   const isEmergencyMode = useAppStateStore((s) => s.appMode) === "emergency";
+  const fetchAppStatus = useAppStateStore((s) => s.fetchAppStatus);
   const [mapKey, setMapKey] = useState(0);
+
+  useEffect(() => {
+    fetchAppStatus();
+  }, [fetchAppStatus]);
 
   useEffect(() => {
     setMapKey((prev) => prev + 1);

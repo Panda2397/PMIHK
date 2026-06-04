@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from app.api.v1.endpoints import alerts
 from app.api.v1.endpoints import app_status
 from app.api.v1.endpoints import shelter
 from app.api.v1.endpoints import issues
@@ -8,6 +9,7 @@ from app.api.v1.endpoints import buildings
 from app.api.v1.endpoints import blocks
 from app.api.v1.endpoints import buildingIssues
 from app.api.v1.endpoints import emergency
+from app.api.v1.endpoints import emergency_status_history
 
 
 api_router = APIRouter()
@@ -50,4 +52,14 @@ api_router.include_router(
 api_router.include_router(
     emergency.router,
     tags=["Emergency"],
+)
+
+api_router.include_router(
+    emergency_status_history.router,
+    tags=["Emergency Status History"],
+)   
+
+api_router.include_router(
+    alerts.router,
+    tags=["Alerts"],
 )

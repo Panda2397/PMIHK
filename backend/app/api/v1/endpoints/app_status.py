@@ -7,6 +7,7 @@ from app.models.user import User
 from app.schemas.app_status import AppStatusUpdate
 from app.core.dependencies import get_current_user
 from fastapi import HTTPException
+from app.services.alert_service import create_alert
 
 router = APIRouter()
 
@@ -42,6 +43,20 @@ def update_app_status(
     if not status:
         status = AppStatus(id=1)
         db.add(status)
+
+    old_mode = status.mode
+    status.mode = payload.mode
+    status.message = payload.message
+
+    if old_mode != "emergency" and payload.mode == "emergency":
+        create_alert(
+            db=db,
+            title="Emergency Mode Activated",
+            content=payload.message or "Emergency mode has been activated.",
+            alert_type="Emergency",
+            priority="Critical",
+            created_by=current_user.id,
+        )
 
     status.mode = payload.mode
     status.message = payload.message

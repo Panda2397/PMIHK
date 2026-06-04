@@ -15,6 +15,7 @@ from app.models.issue_reply import IssueReply
 from app.models.issue_confirmation import IssueConfirmation
 from app.schemas.issue import IssueReplyCreate, IssueStatusUpdate
 from app.models.app_status import AppStatus
+from app.services.alert_service import create_alert
 
 
 router = APIRouter()
@@ -598,6 +599,20 @@ async def create_building_emergency_issue(
     )
 
     db.add(incident)
+
+    create_alert(
+        db=db,
+        title=f"Emergency reported: {title}",
+        content=(
+            f"{emergencyType} reported.\n\n"
+            f"Location: {locationNote}\n\n"
+            f"Details: {description}"
+        ),
+        alert_type="Emergency",
+        priority="Critical",
+        building_id=building_id,
+        created_by=current_user.id,
+    )
 
     if activateEmergencyMode.lower() == "true":
         status = db.query(AppStatus).filter(AppStatus.id == 1).first()

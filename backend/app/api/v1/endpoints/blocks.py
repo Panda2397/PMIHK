@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 import os
 from uuid import uuid4
 
+from app.services.alert_service import create_alert
 from app.models.emergency_incident import EmergencyIncident
 from app.models.app_status import AppStatus
 from app.core.database import get_db
@@ -667,54 +668,69 @@ async def create_block_emergency_issue(
 
         image_url = f"/uploads/emergency/{filename}"
 
-        issue = Issue(
-            building_id=building_id,
-            block_id=block_id,
-            user_id=current_user.id,
-            title=title,
-            description=description,
-            issue_type=emergencyType,
-            urgency="High",
-            location_note=locationNote,
-            is_anonymous=False,
-            is_solved=False,
-            image_url=image_url,
-            is_emergency=True,
-            people_affected=peopleAffected or None,
-        )
+    issue = Issue(
+        building_id=building_id,
+        block_id=block_id,
+        user_id=current_user.id,
+        title=title,
+        description=description,
+        issue_type=emergencyType,
+        urgency="High",
+        location_note=locationNote,
+        is_anonymous=False,
+        is_solved=False,
+        image_url=image_url,
+        is_emergency=True,
+        people_affected=peopleAffected or None,
+    )
 
-        db.add(issue)
-        db.flush()  # to get issue.id before commit
+    db.add(issue)
+    db.flush()  # to get issue.id before commit
 
-        building = db.query(Building).filter(Building.id == building_id).first()
-        
+    building = db.query(Building).filter(Building.id == building_id).first()
+    
 
-        incident = EmergencyIncident(
-            issue_id=issue.id,
-            building_id=building_id,
-            block_id=None,
-            incident_type=emergencyType,
-            title=title,
-            description=description,
-            latitude=building.latitude,
-            longitude=building.longitude,
-            status="active",
-        )
+    incident = EmergencyIncident(
+        issue_id=issue.id,
+        building_id=building_id,
+        block_id=None,
+        incident_type=emergencyType,
+        title=title,
+        description=description,
+        latitude=building.latitude,
+        longitude=building.longitude,
+        status="active",
+    )
 
-        db.add(incident)
+    db.add(incident)
 
-        if activateEmergencyMode.lower() == "true":
-            status = db.query(AppStatus).filter(AppStatus.id == 1).first()
+    create_alert(
+        db=db,
+        title=f"Emergency reported: {title}",
+        content=(
+            f"{emergencyType} reported.\n\n"
+            f"Location: {locationNote}\n\n"
+            f"Details: {description}"
+        ),
+        alert_type="Emergency",
+        priority="Critical",
+        building_id=building_id,
+        block_id=block_id,
+        created_by=current_user.id,
+    )
 
-            if not status:
-                status = AppStatus(id=1)
-                db.add(status)
+    if activateEmergencyMode.lower() == "true":
+        status = db.query(AppStatus).filter(AppStatus.id == 1).first()
 
-            status.mode = "emergency"
-            status.message = f"Emergency reported : {title}"
+        if not status:
+            status = AppStatus(id=1)
+            db.add(status)
 
-        db.commit()
-        db.refresh(issue)
+        status.mode = "emergency"
+        status.message = f"Emergency reported : {title}"
+
+    db.commit()
+    db.refresh(issue)
 
     return {
         "message": "Emergency issue created",

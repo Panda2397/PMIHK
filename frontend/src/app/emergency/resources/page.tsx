@@ -287,6 +287,9 @@ export default function EmergencyResourcesPage() {
 
       const response = await api.get("/shelters");
       setShelters(response.data.items);
+
+      localStorage.removeItem("pendingShelterDraft");
+      localStorage.removeItem("selectedShelterLocation");
     } catch (error) {
       console.error(error);
       toast.error("Failed to create shelter.");

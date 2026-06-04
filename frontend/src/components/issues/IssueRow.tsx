@@ -2,7 +2,12 @@ import Link from "next/link";
 
 import type { BuildingIssue } from "@/src/types/issues";
 import { formatDateTime } from "@/src/lib/formatDateTime";
-import { StatusBadge, TypeBadge } from "@/src/components/issues/IssueBadges";
+import {
+  EmergencyBadge,
+  StatusBadge,
+  TypeBadge,
+  UrgencyBadge,
+} from "@/src/components/issues/IssueBadges";
 import { api } from "@/src/lib/api";
 
 export function IssueRow({
@@ -47,7 +52,7 @@ export function IssueRow({
                   Building-wide
                 </span>
               )}
-
+              <UrgencyBadge type={issue.urgency} />
               <StatusBadge isSolved={issue.isSolved} />
               <TypeBadge type={issue.issueType} />
             </div>

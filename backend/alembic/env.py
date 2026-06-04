@@ -19,7 +19,9 @@ from app.models.shelter_resource import ShelterResource
 from app.models.shelter_supply_offer import ShelterSupplyOffer
 from app.models.app_status import AppStatus
 from app.models.emergency_incident import EmergencyIncident
-
+from app.models.emergency_status import EmergencyStatus
+from app.models.emergency_status_history import EmergencyStatusHistory
+from app.models.alert import Alert
 
 from app.core.database import Base
 

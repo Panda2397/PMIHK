@@ -16,6 +16,7 @@ import "leaflet/dist/leaflet.css";
 import MapLegend from "@/src/components/map/MapLegend";
 import Link from "next/link";
 import { api } from "@/src/lib/api";
+import { useAppStateStore } from "@/src/store/useAppStateStore";
 
 function EmergencySheetContent({
   selectedPin,
@@ -24,6 +25,9 @@ function EmergencySheetContent({
   selectedPin: MapPin | EmergencyPin | null;
   onResolveHazard: (incidentId: number) => Promise<void>;
 }) {
+  const isHazardEstate =
+    selectedPin && "isHazard" in selectedPin && selectedPin.isHazard;
+
   if (!selectedPin) {
     return (
       <div className="space-y-4">
@@ -89,7 +93,7 @@ function EmergencySheetContent({
 
         <div className="space-y-2 rounded-2xl bg-gray-50 p-4">
           <InfoRow label="District" value={selectedPin.district || "N/A"} />
-          <InfoRow label="Severity" value={selectedPin.riskLevel || "High"} />
+
           <InfoRow label="Status" value="Active" />
         </div>
 
@@ -100,21 +104,41 @@ function EmergencySheetContent({
             </button>
           </Link>
 
-          <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
-            Request Help
-          </button>
+          <div className="grid grid-cols-2 gap-3">
+            <Link
+              href={`/buildings/${selectedPin.buildingId}/emergency-status`}
+            >
+              <button className="w-full rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white">
+                Report Status
+              </button>
+            </Link>
 
-          <Link href="/emergency/resources">
-            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
-              Resources
-            </button>
-          </Link>
+            {isHazardEstate ? (
+              <button
+                type="button"
+                onClick={() => onResolveHazard(selectedPin.incidentId)}
+                className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700"
+              >
+                Mark Normal
+              </button>
+            ) : (
+              <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+                Request Help
+              </button>
+            )}
 
-          <Link href="/alerts">
-            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
-              Updates
-            </button>
-          </Link>
+            <Link href="/emergency/resources">
+              <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+                Resources
+              </button>
+            </Link>
+
+            <Link href="/alerts">
+              <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+                Updates
+              </button>
+            </Link>
+          </div>
         </div>
 
         <div className="rounded-2xl bg-red-50 p-4">
@@ -577,16 +601,37 @@ export default function MapView({
 
   async function handleResolveHazard(incidentId: number) {
     try {
-      await api.patch(`/emergency/incidents/${incidentId}/status`, {
-        status: "resolved",
-      });
+      const response = await api.patch(
+        `/emergency/incidents/${incidentId}/status`,
+        {
+          status: "resolved",
+        },
+      );
 
-      toast.success("Hazard marked as resolved.");
+      setEmergencyPins((prev) =>
+        prev.filter((pin) => {
+          if ("isHazard" in pin && pin.isHazard) {
+            return pin.incidentId !== incidentId;
+          }
+
+          return true;
+        }),
+      );
+
       setSelectedPin(null);
-      await fetchEmergencyMap();
+
+      toast.success("Hazard marked as normal.");
+      if (response.data.appMode === "normal") {
+        useAppStateStore.setState({
+          appMode: "normal",
+          emergencyMessage: null,
+        });
+      } else {
+        await fetchEmergencyMap();
+      }
     } catch (error) {
       console.error(error);
-      toast.error("Failed to resolve hazard.");
+      toast.error("Failed to mark hazard as normal.");
     }
   }
 

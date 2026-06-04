@@ -21,3 +21,23 @@ export function TypeBadge({ type }: { type: IssueType }) {
     </span>
   );
 }
+
+export function UrgencyBadge({ type }: { type: "Low" | "Medium" | "High" }) {
+  if (type == "Low")
+    return (
+      <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700">
+        {type}
+      </span>
+    );
+  if (type == "Medium")
+    return (
+      <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-medium text-red-700">
+        {type}
+      </span>
+    );
+  return (
+    <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-medium text-red-700">
+      {type}
+    </span>
+  );
+}
