@@ -152,18 +152,11 @@ function EmergencySheetContent({
           <h2 className="mt-3 text-xl font-bold text-gray-900">
             {selectedPin.name}
           </h2>
-          <p className="mt-2 text-sm text-gray-600">
-            {selectedPin.description}
-          </p>
         </div>
 
         <div className="space-y-2 rounded-2xl bg-gray-50 p-4">
           <InfoRow label="District" value={selectedPin.district || "N/A"} />
           <InfoRow label="Status" value="Open" />
-          <InfoRow
-            label="Supplies"
-            value={selectedPin.remainingSupplies || "Unknown"}
-          />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -293,6 +286,7 @@ type HazardPin = {
   district?: string;
   incidentId: number;
   isHazard: true;
+  blocks: BuildingBlock[];
 };
 
 type ShelterPin = {
@@ -301,6 +295,7 @@ type ShelterPin = {
   name: string;
   district: string;
   status: "open" | "full" | "closed";
+  description?: string;
   capacity: number;
   currentOccupancy: number;
   position: [number, number];
@@ -1134,11 +1129,11 @@ export default function MapView({
           position={newShelterPosition}
           onClose={() => {
             setShowAddShelterModal(false);
-            setNewShelterPosition(null);
+            setNewShelterPosition([0, 0]);
           }}
           onCreated={async () => {
             setShowAddShelterModal(false);
-            setNewShelterPosition(null);
+            setNewShelterPosition([0, 0]);
             await fetchEmergencyMap();
           }}
         />
@@ -1175,42 +1170,43 @@ export default function MapView({
             </div>
 
             <div className="mt-5 max-h-[60vh] overflow-y-auto space-y-3">
-              {selectedPin.blocks.map((block) => (
-                <div
-                  key={block.id}
-                  className="rounded-2xl border border-gray-200 bg-white p-4"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-base font-semibold text-gray-900">
-                        {block.name}
-                      </p>
+              {selectedPin.blocks &&
+                selectedPin.blocks.map((block) => (
+                  <div
+                    key={block.id}
+                    className="rounded-2xl border border-gray-200 bg-white p-4"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-base font-semibold text-gray-900">
+                          {block.name}
+                        </p>
 
-                      <p className="mt-1 text-sm text-gray-500">
-                        View reports and discussions for this block
-                      </p>
+                        <p className="mt-1 text-sm text-gray-500">
+                          View reports and discussions for this block
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-3">
+                      <Link
+                        href={`/buildings/${selectedPin.buildingId}/blocks/${block.id}/issues`}
+                        onClick={() => setShowBlocksModal(false)}
+                        className="rounded-xl px-4 py-3 text-center text-sm font-semibold "
+                      >
+                        ⚠️
+                      </Link>
+
+                      <Link
+                        href={`/buildings/${selectedPin.buildingId}/blocks/${block.id}/forum`}
+                        onClick={() => setShowBlocksModal(false)}
+                        className="rounded-xl border border-gray-300 px-4 py-3 text-center text-sm font-semibold hover:bg-gray-100"
+                      >
+                        🗫
+                      </Link>
                     </div>
                   </div>
-
-                  <div className="mt-4 grid grid-cols-2 gap-3">
-                    <Link
-                      href={`/buildings/${selectedPin.buildingId}/blocks/${block.id}/issues`}
-                      onClick={() => setShowBlocksModal(false)}
-                      className="rounded-xl px-4 py-3 text-center text-sm font-semibold "
-                    >
-                      ⚠️
-                    </Link>
-
-                    <Link
-                      href={`/buildings/${selectedPin.buildingId}/blocks/${block.id}/forum`}
-                      onClick={() => setShowBlocksModal(false)}
-                      className="rounded-xl border border-gray-300 px-4 py-3 text-center text-sm font-semibold hover:bg-gray-100"
-                    >
-                      🗫
-                    </Link>
-                  </div>
-                </div>
-              ))}
+                ))}
             </div>
           </div>
         </div>
@@ -1366,7 +1362,7 @@ function PinDetailCard({
   pin,
   onViewBlocks,
 }: {
-  pin: MapPin;
+  pin: MapPin | EmergencyPin;
   onViewBlocks: () => void;
 }) {
   return (
@@ -1377,23 +1373,15 @@ function PinDetailCard({
         </span>
 
         <h2 className="mt-3 text-xl font-bold text-gray-900">{pin.name}</h2>
+        {pin.type !== "shelter"}
         <p className="mt-2 text-sm text-gray-600">{pin.description}</p>
       </div>
 
       <div className="space-y-2 rounded-2xl bg-gray-50 p-4">
         <InfoRow label="District" value={pin.district || "N/A"} />
 
-        {pin.type === "shelter" && (
-          <InfoRow
-            label="Remaining Supplies"
-            value={pin.remainingSupplies || "Unknown"}
-          />
-        )}
-
         {(pin.type === "estate" || pin.type === "hazard") && (
           <div>
-            <InfoRow label="Risk Level" value={pin.riskLevel || "Unknown"} />
-
             {pin.blocks && pin.blocks.length > 0 && (
               <button
                 type="button"
@@ -1407,7 +1395,7 @@ function PinDetailCard({
         )}
       </div>
 
-      {pin.buildingId && (
+      {pin.type === "estate" && pin.buildingId && (
         <div className="flex gap-3">
           <Link
             href={`/buildings/${pin.buildingId}/issues`}
