@@ -1,5 +1,6 @@
 "use client";
 
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 import { api } from "@/src/lib/api";
 import { BlockDetail } from "@/src/types/blocks";
 import Link from "next/link";
@@ -187,6 +188,7 @@ export default function BlockForumPage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-24 pt-5 text-black">
       <div className="mx-auto max-w-6xl space-y-4">
+        <AppBackButton href="/map" />
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
@@ -243,6 +245,65 @@ export default function BlockForumPage() {
               value={String(posts.filter((p) => p.isPinned).length)}
             />
           </div>
+
+          <section className="grid gap-3 sm:grid-cols-3">
+            <Link
+              href={`/buildings/${buildingId}/blocks/${blockId}/forum/new`}
+              className="rounded-2xl border border-gray-200 bg-white px-4 py-4 transition hover:bg-gray-50"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-700">
+                  <PlusIcon />
+                </div>
+
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    New Post
+                  </p>
+
+                  <p className="text-xs text-gray-500">Start a discussion</p>
+                </div>
+              </div>
+            </Link>
+
+            <Link
+              href={`/buildings/${buildingId}/forum`}
+              className="rounded-2xl border border-gray-200 bg-white px-4 py-4 transition hover:bg-gray-50"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-50 text-green-700">
+                  <BuildingIcon />
+                </div>
+
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    Building Forum
+                  </p>
+
+                  <p className="text-xs text-gray-500">
+                    View estate-wide discussions
+                  </p>
+                </div>
+              </div>
+            </Link>
+
+            <Link
+              href={`/buildings/${buildingId}/blocks/${blockId}/issues`}
+              className="rounded-2xl border border-gray-200 bg-white px-4 py-4 transition hover:bg-gray-50"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-50 text-orange-700">
+                  <IssueIcon />
+                </div>
+
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">Issues</p>
+
+                  <p className="text-xs text-gray-500">View reported issues</p>
+                </div>
+              </div>
+            </Link>
+          </section>
         </section>
 
         <section className="rounded-3xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -309,6 +370,65 @@ export default function BlockForumPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+function BuildingIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+    >
+      <path d="M3 21h18" />
+      <path d="M5 21V7l7-4 7 4v14" />
+      <path d="M9 10h.01" />
+      <path d="M15 10h.01" />
+      <path d="M9 14h.01" />
+      <path d="M15 14h.01" />
+    </svg>
+  );
+}
+
+function IssueIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 8v5" />
+      <path d="M12 16h.01" />
+    </svg>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+    >
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </svg>
   );
 }
 

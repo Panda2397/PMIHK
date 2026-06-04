@@ -11,6 +11,7 @@ import { ForumReplyForm } from "@/src/components/forum/ForumReplyForm";
 import { StatusBadge, TypeBadge } from "@/src/components/issues/IssueBadges";
 import { formatDateTime } from "@/src/lib/formatDateTime";
 import type { IssueType } from "@/src/types/issues";
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 
 type ParentIssue = {
   id: number;
@@ -233,13 +234,7 @@ export default function BlockIssueDetailPage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
       <div className="mx-auto max-w-4xl space-y-4">
-        <Link
-          href={`/buildings/${buildingId}/issues`}
-          className="inline-flex items-center gap-2 rounded-xl px-2 py-1 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-black"
-        >
-          <BackIcon />
-          <span>Back to block issues</span>
-        </Link>
+        <AppBackButton href="/map" />
 
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-4">

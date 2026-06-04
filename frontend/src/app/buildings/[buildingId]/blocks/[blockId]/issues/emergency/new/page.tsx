@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import api from "@/src/lib/api";
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 
 type EmergencyType =
   | "Fire / Smoke"
@@ -120,12 +121,7 @@ export default function NewBlockEmergencyReportPage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
       <div className="mx-auto max-w-3xl space-y-4">
-        <Link
-          href={`/buildings/${buildingId}/blocks/${blockId}/issues`}
-          className="inline-flex items-center gap-2 rounded-xl px-2 py-1 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-black"
-        >
-          ← Back to block issues
-        </Link>
+        <AppBackButton href="/map" />
 
         <section className="rounded-3xl border border-red-200 bg-red-50 p-5 shadow-sm">
           <p className="text-sm font-semibold text-red-700">Emergency Report</p>

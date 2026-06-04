@@ -6,10 +6,10 @@ import toast from "react-hot-toast";
 function getBaseURL() {
   if (typeof window === "undefined") {
     // return process.env.NEXT_PUBLIC_LAN_API;
-    return process.env.NEXT_PUBLIC_PHONE_LAN_API;
+    return process.env.NEXT_PUBLIC_LAN_API;
   }
 
-  return process.env.NEXT_PUBLIC_PHONE_LAN_API;
+  return process.env.NEXT_PUBLIC_LAN_API;
 }
 
 export const api = axios.create({

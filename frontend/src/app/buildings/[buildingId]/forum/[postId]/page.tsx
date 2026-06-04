@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import api from "@/src/lib/api";
 import { ForumPostDetail, ReactionValue, Reply } from "@/src/types/forum";
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 
 export default function BuildingForumPostDetailPage() {
   const params = useParams();
@@ -152,24 +153,7 @@ export default function BuildingForumPostDetailPage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
       <div className="mx-auto max-w-4xl space-y-4">
-        <Link
-          href={`/buildings/${buildingId}/forum`}
-          className="inline-flex items-center gap-2 rounded-xl px-2 py-1 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-black"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-4 w-4"
-          >
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-          Back to building forum
-        </Link>
+        <AppBackButton href="/map" />
 
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-4">

@@ -9,6 +9,7 @@ import api from "@/src/lib/api";
 import type { IssueType } from "@/src/types/issues";
 import type { BlockDetail } from "@/src/types/blocks";
 import type { Building } from "@/src/types/building";
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 
 type UrgencyLevel = "Low" | "Medium" | "High";
 
@@ -137,12 +138,7 @@ export default function NewBlockIssuePage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
       <div className="mx-auto max-w-3xl space-y-4">
-        <Link
-          href={`/buildings/${buildingId}/issues`}
-          className="inline-flex items-center gap-2 rounded-xl px-2 py-1 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-black"
-        >
-          ← Back to block issues
-        </Link>
+        <AppBackButton href="/map" />
 
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <p className="text-sm font-medium text-gray-500">Report Issue</p>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { api } from "@/src/lib/api";
 import Link from "next/link";
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 
 type RoomStatus =
   | "Unconfirmed"
@@ -306,6 +307,7 @@ export default function EmergencyStatusPage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
       <div className="mx-auto max-w-5xl space-y-4">
+        <AppBackButton href="/map" />
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
@@ -503,6 +505,7 @@ export default function EmergencyStatusPage() {
 
       {selectedRoom && (
         <RoomDetailModal
+          data-modal="true"
           room={selectedRoom}
           buildingName={selectedBuildingName}
           onClose={() => setSelectedRoom(null)}
@@ -513,6 +516,7 @@ export default function EmergencyStatusPage() {
 
       {isCreateOpen && (
         <RoomStatusFormModal
+          data-modal="true"
           title="Report Room Status"
           room={null}
           onClose={() => setIsCreateOpen(false)}
@@ -522,6 +526,7 @@ export default function EmergencyStatusPage() {
 
       {updatingRoom && (
         <RoomStatusFormModal
+          data-modal="true"
           title="Update Room Status"
           room={updatingRoom}
           onClose={() => setUpdatingRoom(null)}
@@ -531,6 +536,7 @@ export default function EmergencyStatusPage() {
 
       {historyRoom && (
         <RoomHistoryModal
+          data-modal="true"
           room={historyRoom}
           history={roomHistory}
           isLoading={isLoadingHistory}
@@ -833,7 +839,10 @@ function RoomStatusFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[3100] flex items-end justify-center bg-black/40 px-4 pb-4 sm:items-center sm:pb-0">
+    <div
+      className="fixed inset-0 z-[3100] flex items-end justify-center bg-black/40 px-4 pb-4 sm:items-center sm:pb-0"
+      data-modal="true"
+    >
       <form
         onSubmit={handleSubmit}
         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl"

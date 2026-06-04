@@ -6,6 +6,7 @@ import api from "@/src/lib/api";
 
 import Link from "next/link";
 import { useRouter } from "next/dist/client/components/navigation";
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 
 type LatLngTuple = [number, number];
 
@@ -334,6 +335,7 @@ export default function EmergencyResourcesPage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-24 pt-5 text-black">
       <div className="mx-auto max-w-6xl space-y-4">
+        <AppBackButton href="/map" />
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <p className="text-sm font-medium text-gray-500">
             Emergency Resources

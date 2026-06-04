@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import api from "@/src/lib/api";
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 
 type OfferStatus = "pending" | "accepted" | "rejected" | "completed";
 
@@ -94,6 +95,7 @@ export default function ResourceDashboardPage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
       <div className="mx-auto max-w-6xl space-y-4">
+        <AppBackButton href="/emergency/resources" />
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <p className="text-sm font-medium text-gray-500">
             Emergency Resources

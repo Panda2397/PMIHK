@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { api } from "@/src/lib/api";
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 
 type AlertType = "Emergency" | "Shelter" | "Medical" | "Community";
 type AlertPriority = "Low" | "Medium" | "High" | "Critical";
@@ -95,6 +96,7 @@ export default function AlertsPage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
       <div className="mx-auto max-w-5xl space-y-4">
+        <AppBackButton href="/map" />
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
@@ -168,6 +170,7 @@ export default function AlertsPage() {
 
       {isCreateOpen && (
         <CreateAlertModal
+          data-modal="true"
           onClose={() => setIsCreateOpen(false)}
           onSubmit={handleCreateAlert}
         />

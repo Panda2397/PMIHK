@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import api from "@/src/lib/api";
 import { Building } from "@/src/types/building";
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 
 type ReactionValue = 1 | -1 | null;
 
@@ -150,6 +151,7 @@ export default function BuildingForumPage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-3 pb-32 pt-4 text-black sm:px-4">
       <div className="mx-auto max-w-6xl space-y-4">
+        <AppBackButton href="/map" />
         <section className="rounded-3xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">

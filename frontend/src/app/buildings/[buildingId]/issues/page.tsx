@@ -15,6 +15,7 @@ import type {
 import { IssueRow } from "@/src/components/issues/IssueRow";
 import { FilterSelect, StatCard } from "@/src/components/issues/IssueFilters";
 import { BlockChooserCard } from "@/src/components/building/BlockChooserCard";
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 
 type BuildingDetail = {
   id: number;
@@ -109,6 +110,7 @@ export default function BuildingIssuesPage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
       <div className="mx-auto max-w-6xl space-y-4">
+        <AppBackButton href="/map" />
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>

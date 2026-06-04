@@ -7,6 +7,7 @@ import { useEffect, useState, useMemo, useRef } from "react";
 import toast from "react-hot-toast";
 import type { BlockDetail } from "@/src/types/blocks";
 import type { ForumCategory } from "@/src/types/forum";
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 
 const forumCategories: ForumCategory[] = [
   "General",
@@ -130,12 +131,7 @@ export default function NewBlockForumPostPage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-24 pt-5 text-black">
       <div className="mx-auto max-w-3xl space-y-4">
-        <Link
-          href={`/buildings/${buildingId}/blocks/${blockId}/forum`}
-          className="inline-flex text-sm font-medium text-gray-600 underline"
-        >
-          ← Back to block forum
-        </Link>
+        <AppBackButton href="/map" />
 
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <p className="text-sm font-medium text-gray-500">New Forum Post</p>

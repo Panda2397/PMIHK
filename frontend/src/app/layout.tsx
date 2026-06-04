@@ -5,6 +5,8 @@ import { Toaster } from "react-hot-toast";
 import AppShell from "@/src/components/layout/AppShell";
 import Providers from "@/src/app/provider";
 import { EmergencyModeWatcher } from "../components/emergency/EmergencyModeWatch";
+import { NavigationTracker } from "../components/navigation/NavigationTracker";
+import { EmergencyLayoutPadding } from "../components/emergency/EmergencyLayoutPadding";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -35,7 +37,8 @@ export default function RootLayout({
         <Providers>
           <AppShell>
             <EmergencyModeWatcher />
-            <div className="pt-23">{children}</div>
+            <NavigationTracker />
+            <EmergencyLayoutPadding>{children}</EmergencyLayoutPadding>
           </AppShell>
         </Providers>
         <Toaster

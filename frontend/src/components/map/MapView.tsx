@@ -104,41 +104,31 @@ function EmergencySheetContent({
             </button>
           </Link>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Link
-              href={`/buildings/${selectedPin.buildingId}/emergency-status`}
+          {isHazardEstate ? (
+            <button
+              type="button"
+              onClick={() => onResolveHazard(selectedPin.incidentId)}
+              className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700"
             >
-              <button className="w-full rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white">
-                Report Status
-              </button>
-            </Link>
+              Mark Normal
+            </button>
+          ) : (
+            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+              Request Help
+            </button>
+          )}
 
-            {isHazardEstate ? (
-              <button
-                type="button"
-                onClick={() => onResolveHazard(selectedPin.incidentId)}
-                className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700"
-              >
-                Mark Normal
-              </button>
-            ) : (
-              <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
-                Request Help
-              </button>
-            )}
+          <Link href="/emergency/resources">
+            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+              Resources
+            </button>
+          </Link>
 
-            <Link href="/emergency/resources">
-              <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
-                Resources
-              </button>
-            </Link>
-
-            <Link href="/alerts">
-              <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
-                Updates
-              </button>
-            </Link>
-          </div>
+          <Link href="/alerts">
+            <button className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-800">
+              Updates
+            </button>
+          </Link>
         </div>
 
         <div className="rounded-2xl bg-red-50 p-4">
@@ -859,12 +849,22 @@ export default function MapView({
       )}
 
       {mode === "emergency" && (
-        <div className="absolute left-4 right-4 top-20 z-[1100]">
-          <div className="rounded-2xl bg-red-600 px-4 py-3 text-sm font-medium text-white shadow-lg">
-            Emergency Mode Active · Shelters, hospitals, and incident points are
-            prioritized.
+        <Link href="/alerts">
+          <div className="absolute left-4 right-4 top-20 z-[1200] rounded-2xl border border-red-200 bg-white px-4 py-3 shadow-lg transition hover:bg-red-50">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-red-700">
+                  🚨 Active Emergency Alerts
+                </p>
+                <p className="mt-1 truncate text-xs text-gray-600">
+                  Tap to view latest emergency updates and instructions.
+                </p>
+              </div>
+
+              <span className="shrink-0 text-sm font-bold text-red-700">›</span>
+            </div>
           </div>
-        </div>
+        </Link>
       )}
 
       {/* Legend */}

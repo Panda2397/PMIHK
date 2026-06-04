@@ -15,6 +15,7 @@ import type {
 import { IssueRow } from "@/src/components/issues/IssueRow";
 import { FilterSelect, StatCard } from "@/src/components/issues/IssueFilters";
 import { BlockDetail } from "@/src/types/blocks";
+import { AppBackButton } from "@/src/components/navigation/AppBackButton";
 
 export default function BlockIssuesPage() {
   const params = useParams();
@@ -107,25 +108,7 @@ export default function BlockIssuesPage() {
   return (
     <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
       <div className="mx-auto max-w-6xl space-y-4">
-        <Link
-          href={`/buildings/${buildingId}/blocks/${blockId}`}
-          className="inline-flex items-center gap-2 rounded-xl px-2 py-1 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-black"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-4 w-4"
-          >
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-
-          <span>Back to block</span>
-        </Link>
+        <AppBackButton href="/map" />
 
         <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
