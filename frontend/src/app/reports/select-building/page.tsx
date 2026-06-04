@@ -42,11 +42,7 @@ export default function SelectBuildingPage() {
       return;
     }
 
-    router.push(
-      `/reports/new?buildingId=${selectedBuilding.id}&buildingName=${encodeURIComponent(
-        selectedBuilding.name,
-      )}`,
-    );
+    router.push(`/buildings/` + selectedBuilding.id + `/issues/new`);
   }
 
   return (

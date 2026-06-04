@@ -449,6 +449,8 @@ export default function MapView({
 
   const [mapKey, setMapKey] = useState(0);
 
+  const isEmergencyMode = useAppStateStore().appMode === "emergency";
+
   useEffect(() => {
     const handlePageShow = () => {
       setMapKey((prev) => prev + 1);
@@ -703,7 +705,7 @@ export default function MapView({
   }
 
   useEffect(() => {
-    fetchEmergencyMap();
+    if (isEmergencyMode) fetchEmergencyMap();
   }, []);
 
   useEffect(() => {
@@ -773,7 +775,7 @@ export default function MapView({
 
   const visiblePins = useMemo(() => {
     if (mode === "select-building") {
-      return estatePins.filter((pin) => pin.type === "estate");
+      return estatePins;
     }
 
     if (mode === "select-affected-building") {
@@ -937,29 +939,28 @@ export default function MapView({
           </Marker>
         )}
 
-        {mode !== "select-building" &&
-          visiblePins.map((pin) => (
-            <Marker
-              key={pin.id}
-              position={pin.position}
-              icon={markerIcons[pin.type]}
-              eventHandlers={{
-                click: () => handlePinClick(pin),
-              }}
-            >
-              {mode === "view" ||
-                (mode === "emergency" && (
-                  <Popup>
-                    <div className="min-w-[180px]">
-                      <p className="font-semibold">{pin.name}</p>
-                      <p className="mt-1 text-sm text-gray-600 capitalize">
-                        {pin.type}
-                      </p>
-                    </div>
-                  </Popup>
-                ))}
-            </Marker>
-          ))}
+        {visiblePins.map((pin) => (
+          <Marker
+            key={pin.id}
+            position={pin.position}
+            icon={markerIcons[pin.type]}
+            eventHandlers={{
+              click: () => handlePinClick(pin),
+            }}
+          >
+            {mode === "view" ||
+              (mode === "emergency" && (
+                <Popup>
+                  <div className="min-w-[180px]">
+                    <p className="font-semibold">{pin.name}</p>
+                    <p className="mt-1 text-sm text-gray-600 capitalize">
+                      {pin.type}
+                    </p>
+                  </div>
+                </Popup>
+              ))}
+          </Marker>
+        ))}
 
         {showUserLocation && userLocation && (
           <>

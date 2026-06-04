@@ -100,7 +100,7 @@ export default function ReportsPage() {
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <Link
-              href="/reports/new"
+              href="/reports/select-building"
               className="rounded-2xl border border-gray-200 bg-white px-4 py-4 transition hover:bg-gray-50"
             >
               <div className="flex items-center gap-3">
