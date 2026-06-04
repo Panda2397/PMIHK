@@ -3,7 +3,6 @@ import Link from "next/link";
 import type { BuildingIssue } from "@/src/types/issues";
 import { formatDateTime } from "@/src/lib/formatDateTime";
 import {
-  EmergencyBadge,
   StatusBadge,
   TypeBadge,
   UrgencyBadge,
