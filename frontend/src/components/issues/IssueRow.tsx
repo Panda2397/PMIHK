@@ -38,6 +38,7 @@ export function IssueRow({
                 className="h-full w-full object-cover"
               />
             )}
+            {}
           </div>
 
           <div className="min-w-0 flex-2 gap-2">
