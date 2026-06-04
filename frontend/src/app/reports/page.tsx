@@ -1,313 +1,281 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import { api } from "@/src/lib/api";
+
+type ReportFilter = "all" | "unsolved" | "solved" | "emergency";
 
 type MyReport = {
   id: number;
   title: string;
-  buildingId: number;
-  buildingName: string;
-  postedAt: string;
-  updatedAt: string;
+  description: string;
   issueType: string;
   isSolved: boolean;
+  isEmergency: boolean;
+  buildingId: number;
+  buildingName: string;
+  blockId: number | null;
+  blockName: string | null;
+  imageUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
-const mockMyReports: MyReport[] = [
-  {
-    id: 101,
-    title: "Smoke door left open on 12/F",
-    buildingId: 1,
-    buildingName: "Tai Po Estate",
-    postedAt: "2026-04-20T10:30:00",
-    updatedAt: "2026-04-26T14:20:00",
-    issueType: "Fire Safety",
-    isSolved: false,
-  },
-  {
-    id: 102,
-    title: "Boxes blocking escape route",
-    buildingId: 3,
-    buildingName: "Fu Heng Estate",
-    postedAt: "2026-04-18T09:10:00",
-    updatedAt: "2026-04-24T18:40:00",
-    issueType: "Blocked Exit",
-    isSolved: false,
-  },
-  {
-    id: 103,
-    title: "Fire alarm maintenance completed",
-    buildingId: 2,
-    buildingName: "Kwong Fuk Estate",
-    postedAt: "2026-04-10T11:00:00",
-    updatedAt: "2026-04-22T16:30:00",
-    issueType: "Broken Alarm",
-    isSolved: true,
-  },
-];
+export default function ReportsPage() {
+  const [reports, setReports] = useState<MyReport[]>([]);
+  const [filter, setFilter] = useState<ReportFilter>("all");
+  const [isLoading, setIsLoading] = useState(true);
 
-const mockBuildings = [
-  { id: 1, name: "Tai Po Estate" },
-  { id: 2, name: "Kwong Fuk Estate" },
-  { id: 3, name: "Fu Heng Estate" },
-  { id: 4, name: "Tai Wo Estate" },
-];
+  async function fetchReports() {
+    try {
+      setIsLoading(true);
 
-export default function ReportsHomePage() {
-  const router = useRouter();
-  const [search, setSearch] = useState("");
+      const response = await api.get("/me/reports", {
+        params: {
+          status:
+            filter === "solved"
+              ? "solved"
+              : filter === "unsolved"
+                ? "unsolved"
+                : "all",
+        },
+      });
 
-  const filteredBuildings = useMemo(() => {
-    const keyword = search.trim().toLowerCase();
-    if (!keyword) return [];
-
-    return mockBuildings.filter((building) =>
-      building.name.toLowerCase().includes(keyword),
-    );
-  }, [search]);
-
-  const openReports = mockMyReports.filter((report) => !report.isSolved).length;
-  const solvedReports = mockMyReports.filter(
-    (report) => report.isSolved,
-  ).length;
-
-  function handleUseCurrentLocation() {
-    toast("Location-based building selection can be connected next.");
+      setReports(response.data.items);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to load reports.");
+    } finally {
+      setIsLoading(false);
+    }
   }
 
-  function handleSelectFromMap() {
-    router.push("/reports/select-building");
-  }
+  useEffect(() => {
+    fetchReports();
+  }, [filter]);
+
+  const filteredReports = useMemo(() => {
+    if (filter === "emergency") {
+      return reports.filter((report) => report.isEmergency);
+    }
+
+    return reports;
+  }, [reports, filter]);
+
+  const groupedReports = useMemo(() => {
+    return filteredReports.reduce<Record<string, MyReport[]>>((acc, report) => {
+      if (!acc[report.buildingName]) {
+        acc[report.buildingName] = [];
+      }
+
+      acc[report.buildingName].push(report);
+      return acc;
+    }, {});
+  }, [filteredReports]);
+
+  const stats = useMemo(() => {
+    return {
+      total: reports.length,
+      unsolved: reports.filter((report) => !report.isSolved).length,
+      solved: reports.filter((report) => report.isSolved).length,
+      emergency: reports.filter((report) => report.isEmergency).length,
+    };
+  }, [reports]);
 
   return (
-    <main className="min-h-screen bg-[#f8fafc] px-4 pb-24 pt-5 text-black">
-      <div className="mx-auto max-w-4xl space-y-4">
-        <section className="rounded-3xl bg-black p-5 text-white shadow-lg">
-          <p className="text-sm font-medium text-white/70">Report Center</p>
-          <h1 className="mt-1 text-3xl font-bold">Report a building issue</h1>
-          <p className="mt-3 text-sm leading-6 text-white/80">
-            Start a new report by selecting a building first. You can use the
-            map, search directly, or later connect current location to find the
-            nearest estate.
+    <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
+      <div className="mx-auto max-w-5xl space-y-4">
+        <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+          <p className="text-sm font-medium text-gray-500">My Reports</p>
+
+          <h1 className="mt-1 text-3xl font-bold text-gray-900">
+            Report Dashboard
+          </h1>
+
+          <p className="mt-2 text-sm leading-6 text-gray-600">
+            View your submitted issue reports grouped by building.
           </p>
 
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            <SummaryCard
-              label="My Reports"
-              value={String(mockMyReports.length)}
-            />
-            <SummaryCard label="Open" value={String(openReports)} />
-            <SummaryCard label="Solved" value={String(solvedReports)} />
-            <SummaryCard label="Pending" value={String(openReports)} />
-          </div>
-        </section>
-
-        <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-          <p className="text-sm font-semibold text-gray-500">Choose Context</p>
-
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <ActionCard
-              title="Use Current Location"
-              description="Detect your nearest building and start reporting faster."
-              onClick={handleUseCurrentLocation}
-            />
-
-            <ActionCard
-              title="Select from Map"
-              description="Open the map and tap the building you want to report."
-              onClick={handleSelectFromMap}
-            />
-
-            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
-              <h2 className="text-base font-semibold text-gray-900">
-                Search Building
-              </h2>
-              <p className="mt-2 text-sm leading-5 text-gray-600">
-                Search by estate or building name.
-              </p>
-
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="e.g. Tai Po Estate"
-                className="mt-4 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-black"
-              />
-
-              {search && (
-                <div className="mt-3 space-y-2">
-                  {filteredBuildings.length === 0 ? (
-                    <div className="rounded-2xl bg-white px-4 py-3 text-sm text-gray-500">
-                      No building found.
-                    </div>
-                  ) : (
-                    filteredBuildings.map((building) => (
-                      <button
-                        key={building.id}
-                        type="button"
-                        onClick={() =>
-                          router.push(
-                            `/reports/new?buildingId=${building.id}&buildingName=${encodeURIComponent(
-                              building.name,
-                            )}`,
-                          )
-                        }
-                        className="block w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-left text-sm font-medium text-gray-800 hover:bg-gray-50"
-                      >
-                        {building.name}
-                      </button>
-                    ))
-                  )}
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <Link
+              href="/reports/new"
+              className="rounded-2xl border border-gray-200 bg-white px-4 py-4 transition hover:bg-gray-50"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-700">
+                  +
                 </div>
-              )}
-            </div>
-          </div>
-        </section>
 
-        <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold text-gray-500">My Reports</p>
-              <h2 className="mt-1 text-xl font-bold text-gray-900">
-                Track your submitted issues
-              </h2>
-            </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    New Report
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Submit a normal issue report
+                  </p>
+                </div>
+              </div>
+            </Link>
 
-            <Link href="/profile">
-              <button className="rounded-xl border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-100">
-                View Profile
-              </button>
+            <Link
+              href="/emergency/select-affected-building"
+              className="rounded-2xl border border-red-200 bg-red-50 px-4 py-4 transition hover:bg-red-100"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-red-700">
+                  🚨
+                </div>
+
+                <div>
+                  <p className="text-sm font-semibold text-red-900">
+                    Emergency Report
+                  </p>
+                  <p className="text-xs text-red-700">
+                    Report fire, smoke, or urgent danger
+                  </p>
+                </div>
+              </div>
             </Link>
           </div>
+        </section>
 
-          <div className="mt-4 overflow-hidden rounded-2xl border border-gray-200">
-            {mockMyReports.length === 0 ? (
-              <div className="px-4 py-8 text-center text-sm text-gray-500">
-                You have not submitted any report yet.
-              </div>
-            ) : (
-              mockMyReports.map((report) => (
-                <Link
-                  key={report.id}
-                  href={`/buildings/${report.buildingId}/issues/${report.id}`}
-                  className="block border-b border-gray-200 px-4 py-4 last:border-b-0 hover:bg-gray-50"
+        <section className="grid gap-3 sm:grid-cols-4">
+          <StatCard label="Total" value={stats.total} />
+          <StatCard label="Unsolved" value={stats.unsolved} />
+          <StatCard label="Solved" value={stats.solved} />
+          <StatCard label="Emergency" value={stats.emergency} />
+        </section>
+
+        <section className="rounded-3xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap gap-2">
+            {(["all", "unsolved", "solved", "emergency"] as ReportFilter[]).map(
+              (item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setFilter(item)}
+                  className={`rounded-full px-4 py-2 text-xs font-semibold capitalize transition ${
+                    filter === item
+                      ? "bg-black text-white"
+                      : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                  }`}
                 >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-base font-semibold text-gray-900">
-                          {report.title}
-                        </p>
-                        <StatusBadge isSolved={report.isSolved} />
-                      </div>
-
-                      <p className="mt-2 text-sm text-gray-600">
-                        {report.buildingName} · {report.issueType}
-                      </p>
-                    </div>
-
-                    <div className="text-sm text-gray-500 sm:text-right">
-                      <p>Posted: {formatDateTime(report.postedAt)}</p>
-                      <p className="mt-1">
-                        Updated: {formatDateTime(report.updatedAt)}
-                      </p>
-                    </div>
-                  </div>
-                </Link>
-              ))
+                  {item}
+                </button>
+              ),
             )}
           </div>
         </section>
 
-        <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-          <p className="text-sm font-semibold text-gray-500">Reporting Tips</p>
+        {isLoading ? (
+          <section className="rounded-3xl border border-gray-200 bg-white p-5 text-sm text-gray-500 shadow-sm">
+            Loading reports...
+          </section>
+        ) : filteredReports.length === 0 ? (
+          <section className="rounded-3xl border border-gray-200 bg-white p-5 text-sm text-gray-500 shadow-sm">
+            No reports match this filter.
+          </section>
+        ) : (
+          Object.entries(groupedReports).map(([buildingName, items]) => (
+            <section
+              key={buildingName}
+              className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm"
+            >
+              <div className="border-b border-gray-200 px-5 py-4">
+                <h2 className="text-lg font-bold text-gray-900">
+                  {buildingName}
+                </h2>
+                <p className="mt-1 text-xs text-gray-500">
+                  {items.length} report(s)
+                </p>
+              </div>
 
-          <div className="mt-4 space-y-3">
-            <TipCard
-              title="Take a clear photo"
-              description="Capture the exact issue clearly so other users and moderators can understand the hazard."
-            />
-            <TipCard
-              title="Be specific about location"
-              description="Mention floor, staircase, corridor, or nearby unit number to make follow-up easier."
-            />
-            <TipCard
-              title="Check existing issues first"
-              description="If the issue already exists, consider submitting a follow-up instead of creating a duplicate report."
-            />
-          </div>
-        </section>
+              {items.map((report) => (
+                <ReportRow key={report.id} report={report} />
+              ))}
+            </section>
+          ))
+        )}
       </div>
     </main>
   );
 }
 
-function SummaryCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl bg-white/10 p-4">
-      <p className="text-xs font-medium text-white/70">{label}</p>
-      <p className="mt-2 text-2xl font-bold text-white">{value}</p>
-    </div>
-  );
-}
+function ReportRow({ report }: { report: MyReport }) {
+  const href = report.blockId
+    ? `/buildings/${report.buildingId}/blocks/${report.blockId}/issues/${report.id}`
+    : `/buildings/${report.buildingId}/issues/${report.id}`;
 
-function ActionCard({
-  title,
-  description,
-  onClick,
-}: {
-  title: string;
-  description: string;
-  onClick: () => void;
-}) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:border-gray-300 hover:bg-gray-50"
+    <Link
+      href={href}
+      className="block border-b border-gray-200 px-5 py-4 transition last:border-b-0 hover:bg-gray-50"
     >
-      <h2 className="text-base font-semibold text-gray-900">{title}</h2>
-      <p className="mt-2 text-sm leading-5 text-gray-600">{description}</p>
-    </button>
+      <div className="flex gap-4">
+        <div className="h-20 w-24 shrink-0 overflow-hidden rounded-2xl bg-gray-100">
+          {report.imageUrl && (
+            <img
+              src={report.imageUrl}
+              alt={report.title}
+              className="h-full w-full object-cover"
+            />
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {report.isEmergency && (
+              <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
+                Emergency
+              </span>
+            )}
+
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                report.isSolved
+                  ? "bg-green-100 text-green-700"
+                  : "bg-orange-100 text-orange-700"
+              }`}
+            >
+              {report.isSolved ? "Solved" : "Unsolved"}
+            </span>
+
+            <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700">
+              {report.issueType}
+            </span>
+          </div>
+
+          <h3 className="mt-3 truncate text-base font-bold text-gray-900">
+            {report.title}
+          </h3>
+
+          <p className="mt-1 line-clamp-2 text-sm leading-6 text-gray-600">
+            {report.description}
+          </p>
+
+          <p className="mt-2 text-xs text-gray-500">
+            {report.blockName ?? "Building-wide"} · Updated{" "}
+            {formatDateTime(report.updatedAt)}
+          </p>
+        </div>
+      </div>
+    </Link>
   );
 }
 
-function StatusBadge({ isSolved }: { isSolved: boolean }) {
+function StatCard({ label, value }: { label: string; value: number }) {
   return (
-    <span
-      className={`rounded-full px-3 py-1 text-xs font-medium ${
-        isSolved
-          ? "bg-green-100 text-green-700"
-          : "bg-orange-100 text-orange-700"
-      }`}
-    >
-      {isSolved ? "Solved" : "Open"}
-    </span>
-  );
-}
-
-function TipCard({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="rounded-2xl bg-gray-50 p-4">
-      <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
-      <p className="mt-2 text-sm leading-6 text-gray-600">{description}</p>
+    <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+      <p className="text-sm font-medium text-gray-500">{label}</p>
+      <p className="mt-2 text-3xl font-bold text-gray-900">{value}</p>
     </div>
   );
 }
 
 function formatDateTime(value: string) {
-  const date = new Date(value);
-
-  return date.toLocaleString("en-HK", {
+  return new Date(value).toLocaleString("en-HK", {
     year: "numeric",
     month: "short",
     day: "numeric",

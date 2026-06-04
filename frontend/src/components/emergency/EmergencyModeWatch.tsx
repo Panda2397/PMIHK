@@ -22,8 +22,6 @@ export function EmergencyModeWatcher() {
   const emergencyMessage = useAppStateStore((s) => s.emergencyMessage);
   const fetchAppStatus = useAppStateStore((s) => s.fetchAppStatus);
 
-  const hasModalOpen = document.querySelector("[data-modal='true']") !== null;
-
   const shouldHideBanner = hiddenBannerPrefixes.some((prefix) =>
     pathname.startsWith(prefix),
   );
@@ -38,7 +36,7 @@ export function EmergencyModeWatcher() {
     return () => window.clearInterval(intervalId);
   }, [fetchAppStatus, shouldHideBanner]);
 
-  if (shouldHideBanner || appMode !== "emergency" || hasModalOpen) return null;
+  if (shouldHideBanner || appMode !== "emergency") return null;
 
   return (
     <div className="fixed left-0 right-0 top-0 z-[1300] px-4 pt-4">
