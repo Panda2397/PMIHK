@@ -220,22 +220,6 @@ export default function BlockForumPage() {
                 follow-up actions, and community updates.
               </p>
             </div>
-
-            <div className="flex gap-3">
-              <Link href={`/buildings/${buildingId}/blocks/${blockId}/issues`}>
-                <button className="rounded-2xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100">
-                  View Issues
-                </button>
-              </Link>
-
-              <Link
-                href={`/buildings/${buildingId}/blocks/${blockId}/forum/new`}
-              >
-                <button className="rounded-2xl bg-black px-5 py-3 text-sm font-semibold text-white hover:bg-gray-800">
-                  New Post
-                </button>
-              </Link>
-            </div>
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-3">
@@ -246,7 +230,7 @@ export default function BlockForumPage() {
             />
           </div>
 
-          <section className="grid gap-3 sm:grid-cols-3">
+          <section className="p-2 grid gap-3 sm:grid-cols-3">
             <Link
               href={`/buildings/${buildingId}/blocks/${blockId}/forum/new`}
               className="rounded-2xl border border-gray-200 bg-white px-4 py-4 transition hover:bg-gray-50"
