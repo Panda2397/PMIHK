@@ -3,22 +3,21 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.api import api_router
 from app.core.database import Base, engine
 from fastapi.staticfiles import StaticFiles
+import os
 
 
 
 app = FastAPI(title="Fire Safety App API")
 
+# main.py
+app.include_router(api_router, prefix="/api/v1")
+
+origins = os.getenv("CORS_ORIGINS", "").split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://192.168.0.225:3000",
-        "http://192.168.3.34:3000",
-        "http://10.14.193.122:3000",
-        "https://pmihk.onrender.com",
-        "https://pmihk-kzgzjwr0d-panda2397s-projects.vercel.app",
-    ],
-    allow_credentials=False,
+    allow_origins=origins,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
