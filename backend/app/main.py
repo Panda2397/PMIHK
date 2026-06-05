@@ -14,7 +14,9 @@ app.add_middleware(
         "http://localhost:3000",
         "http://192.168.0.225:3000",
         "http://192.168.3.34:3000",
-        "http://10.14.193.122:3000"
+        "http://10.14.193.122:3000",
+        "https://pmihk.onrender.com",
+        "https://pmihk-mxbj6wlny-panda2397s-projects.vercel.app",
     ],
     allow_credentials=False,
     allow_methods=["*"],
