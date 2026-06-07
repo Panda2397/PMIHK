@@ -903,7 +903,12 @@ function CreateShelterModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              onClose();
+              localStorage.removeItem("pendingShelterDraft");
+              localStorage.removeItem("selectedShelterLocation");
+              return;
+            }}
             className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-sm font-bold text-gray-700 hover:bg-gray-200"
           >
             ✕

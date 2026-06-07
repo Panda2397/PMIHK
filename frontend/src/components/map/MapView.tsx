@@ -709,7 +709,10 @@ export default function MapView({
   }, []);
 
   useEffect(() => {
-    const shouldFetchBuildings = mode === "view" || mode === "select-building";
+    const shouldFetchBuildings =
+      mode === "view" ||
+      mode === "select-building" ||
+      mode === "select-affected-building";
 
     if (!shouldFetchBuildings) return;
 
@@ -779,7 +782,7 @@ export default function MapView({
     }
 
     if (mode === "select-affected-building") {
-      return emergencyPins.filter((pin) => pin.type !== null);
+      return estatePins.filter((pin) => pin.type !== null);
     }
 
     if (mode === "emergency") {
@@ -796,54 +799,55 @@ export default function MapView({
       : "Nearby Information";
 
   return (
-    <div className="fixed inset-0 h-screen min-h-[100dvh] overflow-hidden bg-white overscroll-none">
-      {/* Top search bar */}
-      {mode !== "select-building" && mode !== "add-shelter" && (
-        <div>
-          <div className="absolute left-4 right-4 z-[1000] top-[max(1rem,env(safe-area-inset-top))]">
-            <div className="flex items-center gap-3 rounded-full bg-white px-4 py-3 shadow-lg">
-              <div className="text-lg">🔍</div>
+    <div className="relative h-screen min-h-[100dvh] overflow-hidden bg-white overscroll-none">
+      {mode !== "select-building" &&
+        mode !== "add-shelter" &&
+        mode !== "select-affected-building" && (
+          <div>
+            <div className="absolute left-4 right-4 z-[1000] top-[max(1rem,env(safe-area-inset-top))]">
+              <div className="flex items-center gap-3 rounded-full bg-white px-4 py-3 shadow-lg">
+                <div className="text-lg">🔍</div>
 
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search estates, shelters, districts..."
-                className="w-full bg-transparent text-sm outline-none"
-              />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search estates, shelters, districts..."
+                  className="w-full bg-transparent text-sm outline-none"
+                />
 
-              <button
-                type="button"
-                onClick={handleToggleCurrentLocation}
-                className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700"
-              >
-                {showUserLocation ? "Hide" : "Locate"}
-              </button>
+                <button
+                  type="button"
+                  onClick={handleToggleCurrentLocation}
+                  className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700"
+                >
+                  {showUserLocation ? "Hide" : "Locate"}
+                </button>
+              </div>
+            </div>
+
+            {/* Category chips */}
+            <div className="absolute left-4 right-4 top-20 z-[1000] overflow-x-auto">
+              <div className="flex gap-2 pb-1">
+                <Chip
+                  label="Estates"
+                  active={activeCategory === "estate"}
+                  onClick={() => handleCategoryClick("estate")}
+                />
+                <Chip
+                  label="Shelters"
+                  active={activeCategory === "shelter"}
+                  onClick={() => handleCategoryClick("shelter")}
+                />
+                <Chip
+                  label="Hospitals"
+                  active={activeCategory === "hospital"}
+                  onClick={() => handleCategoryClick("hospital")}
+                />
+              </div>
             </div>
           </div>
-
-          {/* Category chips */}
-          <div className="absolute left-4 right-4 top-20 z-[1000] overflow-x-auto">
-            <div className="flex gap-2 pb-1">
-              <Chip
-                label="Estates"
-                active={activeCategory === "estate"}
-                onClick={() => handleCategoryClick("estate")}
-              />
-              <Chip
-                label="Shelters"
-                active={activeCategory === "shelter"}
-                onClick={() => handleCategoryClick("shelter")}
-              />
-              <Chip
-                label="Hospitals"
-                active={activeCategory === "hospital"}
-                onClick={() => handleCategoryClick("hospital")}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+        )}
 
       {mode === "emergency" && (
         <Link href="/alerts">

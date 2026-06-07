@@ -22,6 +22,7 @@ from app.models.emergency_incident import EmergencyIncident
 from app.models.emergency_status import EmergencyStatus
 from app.models.emergency_status_history import EmergencyStatusHistory
 from app.models.alert import Alert
+from app.models.notification_token import NotificationToken
 
 from app.core.database import Base
 

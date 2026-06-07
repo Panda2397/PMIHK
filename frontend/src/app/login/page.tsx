@@ -33,7 +33,7 @@ export default function LoginPage() {
         password: formData.password,
       });
       toast.success(
-        `Login successful. Welcome, ${JSON.stringify(response.data)}!`,
+        `Login successful. Welcome, ${response.data.user.fullName}!`,
       );
       setToken(response.data.access_token);
       useUserStore.getState().setUser({

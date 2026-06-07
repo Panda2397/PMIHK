@@ -46,6 +46,17 @@ export default function ProfilePage() {
     fetchProfile();
   }, []);
 
+  async function handleTestNotification() {
+    try {
+      await api.post("/notifications/test");
+
+      toast.success("Test notification sent.");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to send test notification.");
+    }
+  }
+
   if (isLoading) {
     return (
       <main className="min-h-screen bg-[#f8fafc] px-4 pb-32 pt-5 text-black">
@@ -74,6 +85,28 @@ export default function ProfilePage() {
             <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gray-200 text-2xl font-bold text-gray-700">
               {profile.user.fullName.charAt(0).toUpperCase()}
             </div>
+
+            <button
+              type="button"
+              onClick={handleTestNotification}
+              className="rounded-2xl border border-gray-200 bg-white px-4 py-4 text-left transition hover:bg-gray-50"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-700">
+                  🔔
+                </div>
+
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    Test Notification
+                  </p>
+
+                  <p className="text-xs text-gray-500">
+                    Send a push notification to this device
+                  </p>
+                </div>
+              </div>
+            </button>
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">

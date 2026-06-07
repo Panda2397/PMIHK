@@ -48,7 +48,7 @@ export default function RegisterPage() {
         password: formData.password,
       });
       console.log("Register form submitted:", response);
-      toast.success("Register submitted. Connect this to backend later.");
+      toast.success("Register submitted.");
 
       router.push("/login");
     } catch (error: any) {

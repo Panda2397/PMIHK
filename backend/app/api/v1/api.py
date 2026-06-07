@@ -11,6 +11,8 @@ from app.api.v1.endpoints import buildingIssues
 from app.api.v1.endpoints import emergency
 from app.api.v1.endpoints import emergency_status_history
 from app.api.v1.endpoints import health
+from app.api.v1.endpoints import notifications
+
 
 
 api_router = APIRouter()
@@ -69,3 +71,5 @@ api_router.include_router(
     health.router,
     tags=["Health"],
 )
+
+api_router.include_router(notifications.router, prefix="", tags=["notifications"])

@@ -51,7 +51,7 @@ export default function SelectBuildingForStatusPage() {
   }
 
   return (
-    <main className="fixed inset-0 h-[100dvh] overflow-hidden bg-white">
+    <main className="relative inset-0 h-[100dvh] overflow-hidden bg-white">
       <MapView
         mode="select-affected-building"
         onSelectBuilding={(building) => {

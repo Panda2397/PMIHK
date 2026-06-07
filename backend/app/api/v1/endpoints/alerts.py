@@ -8,6 +8,7 @@ from app.core.dependencies import get_current_user
 from app.models.alert import Alert
 from app.models.user import User
 from app.schemas.alert import AlertCreate, AlertStatusUpdate
+from app.services.fcm_service import send_push_to_all
 
 router = APIRouter()
 
@@ -75,6 +76,14 @@ def create_alert(
     db.add(alert)
     db.commit()
     db.refresh(alert)
+
+    if (payload.alertType == "Emergency"):
+        send_push_to_all(
+            db=db,
+            title=payload.title,
+            body=payload.content[:120],
+            url="/alerts",
+        )
 
     return {
         "message": "Alert created",

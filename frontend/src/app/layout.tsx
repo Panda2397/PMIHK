@@ -7,6 +7,9 @@ import Providers from "@/src/app/provider";
 import { EmergencyModeWatcher } from "../components/emergency/EmergencyModeWatch";
 import { NavigationTracker } from "../components/navigation/NavigationTracker";
 import { EmergencyLayoutPadding } from "../components/emergency/EmergencyLayoutPadding";
+import DemoKeywordPanel from "../components/demo/DemoKeywordPanel";
+import DemoLayout from "../components/demo/DemoLayout";
+import NotificationListener from "../components/notification/NotificationListener";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -35,11 +38,14 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <Providers>
-          <AppShell>
-            <EmergencyModeWatcher />
-            <NavigationTracker />
-            <EmergencyLayoutPadding>{children}</EmergencyLayoutPadding>
-          </AppShell>
+          <DemoLayout>
+            <AppShell>
+              <EmergencyModeWatcher />
+              <NavigationTracker />
+              <NotificationListener />
+              {children}
+            </AppShell>
+          </DemoLayout>
         </Providers>
         <Toaster
           position="top-center"

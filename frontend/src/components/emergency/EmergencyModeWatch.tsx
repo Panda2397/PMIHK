@@ -39,7 +39,7 @@ export function EmergencyModeWatcher() {
   if (shouldHideBanner || appMode !== "emergency") return null;
 
   return (
-    <div className="fixed left-0 right-0 top-0 z-[1300] px-4 pt-4">
+    <div className="sticky left-0 right-0 top-0 z-[1300] px-4 pt-4">
       <EmergencyBanner message={emergencyMessage} />
     </div>
   );
