@@ -16,7 +16,7 @@ type DemoPage = {
 };
 const pages: DemoPage[] = [
   {
-    problem: "Low Public Awareness",
+    problem: "Lack of Public Awareness",
     subtitle:
       "Residents often notice hazards, but there is no simple habit or channel for early prevention.",
     features: [
@@ -33,7 +33,7 @@ const pages: DemoPage[] = [
     ],
     concepts: [
       {
-        title: "Crowdsourced Quality Control",
+        title: "Crowdsourced Quality Control Mechanism",
         description:
           "Community members collectively identify and verify hazards, improving accuracy and reducing reliance on a single reporting source.",
       },
@@ -46,19 +46,19 @@ const pages: DemoPage[] = [
   },
 
   {
-    problem: "Fragmented Hazard Information",
+    problem: "Lack of Resilient Mechanism",
     subtitle:
       "During a crisis, information is scattered across reports, messages, maps, and informal updates.",
     features: [
       {
-        title: "Safety Reporting System",
-        description:
-          "Residents report room-level safety status, number of people, elderly, children, disabled residents, animals, and emergency messages.",
-      },
-      {
         title: "Emergency Response Map & Alert System",
         description:
           "Shows hazard pins, shelter pins, emergency mode, and alert messages in one operational view.",
+      },
+      {
+        title: "Safety Reporting System",
+        description:
+          "Residents report room-level safety status, number of people, elderly, children, disabled residents, animals, and emergency messages.",
       },
     ],
     concepts: [
@@ -68,37 +68,36 @@ const pages: DemoPage[] = [
           "Provides room-level visibility of resident conditions, enabling targeted assistance and more efficient emergency response.",
       },
       {
-        title: "Integrated Information Management System",
-        description:
-          "Consolidates hazard, shelter, alert, and status information into a unified operational platform for better decision making.",
+        title: "Rigorous Data Quality Assurance",
+        description: "Adminidtrstive Verification",
       },
     ],
   },
 
   {
-    problem: "Absence of Integrated Digital Tools",
+    problem: "Lack of Integrated Platform",
     subtitle:
       "Residents, volunteers, and shelter operators need one shared system during response and recovery.",
     features: [
-      {
-        title: "Phases & Stakeholders Integration System",
-        description:
-          "Residents report room-level safety status, number of people, elderly, children, disabled residents, animals, and emergency messages.",
-      },
       {
         title: "Resource Information & Coordination System",
         description:
           "Shelters manage capacity, supplies, resource needs, volunteer offers, and owner approval workflow.",
       },
+      {
+        title: "Phases & Stakeholders Integration System",
+        description:
+          "Residents report room-level safety status, number of people, elderly, children, disabled residents, animals, and emergency messages.",
+      },
     ],
     concepts: [
       {
-        title: "Stakeholder Integration",
+        title: "Operational Resource Logistics",
         description:
           "Tracks resource availability, distribution, and replenishment to ensure shelters receive the supplies they need.",
       },
       {
-        title: "Operational Resource Logistics",
+        title: "Stakeholder Integration",
         description:
           "Tracks resource availability, distribution, and replenishment to ensure shelters receive the supplies they need.",
       },
