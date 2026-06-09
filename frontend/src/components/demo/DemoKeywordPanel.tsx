@@ -81,7 +81,7 @@ const pages: DemoPage[] = [
       "Residents, volunteers, and shelter operators need one shared system during response and recovery.",
     features: [
       {
-        title: "Integrated System that combines phases and stakeholders",
+        title: "Phases & Stakeholders Integration System",
         description:
           "Residents report room-level safety status, number of people, elderly, children, disabled residents, animals, and emergency messages.",
       },

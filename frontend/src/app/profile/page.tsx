@@ -86,28 +86,6 @@ export default function ProfilePage() {
               {profile.user.fullName.charAt(0).toUpperCase()}
             </div>
 
-            <button
-              type="button"
-              onClick={handleTestNotification}
-              className="rounded-2xl border border-gray-200 bg-white px-4 py-4 text-left transition hover:bg-gray-50"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-700">
-                  🔔
-                </div>
-
-                <div>
-                  <p className="text-sm font-semibold text-gray-900">
-                    Test Notification
-                  </p>
-
-                  <p className="text-xs text-gray-500">
-                    Send a push notification to this device
-                  </p>
-                </div>
-              </div>
-            </button>
-
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-3xl font-bold text-gray-900">
