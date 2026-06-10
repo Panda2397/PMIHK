@@ -8,3 +8,7 @@ class AppStatus(Base):
     mode = Column(String, nullable=False, default="normal")
     message = Column(String, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    emergency_version = Column(
+        Integer,
+        default=0,
+    )

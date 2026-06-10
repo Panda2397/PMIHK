@@ -10,6 +10,7 @@ import { EmergencyLayoutPadding } from "../components/emergency/EmergencyLayoutP
 import DemoKeywordPanel from "../components/demo/DemoKeywordPanel";
 import DemoLayout from "../components/demo/DemoLayout";
 import NotificationListener from "../components/notification/NotificationListener";
+import EmergencyActivationModal from "../components/emergency/EmergencyActivationModal";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -40,6 +41,7 @@ export default function RootLayout({
         <Providers>
           <DemoLayout>
             <AppShell>
+              <EmergencyActivationModal />
               <EmergencyModeWatcher />
               <NavigationTracker />
               <NotificationListener />

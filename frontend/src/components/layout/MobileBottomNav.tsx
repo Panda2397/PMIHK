@@ -6,7 +6,9 @@ import { usePathname } from "next/navigation";
 const navItems = [
   { label: "Home", href: "/home" },
   { label: "Map", href: "/map" },
+  { label: "Education", href: "/learn" },
   { label: "Report", href: "/reports" },
+
   { label: "Alerts", href: "/alerts" },
   { label: "Profile", href: "/profile" },
 ];
@@ -22,7 +24,7 @@ export default function MobileBottomNav() {
         right: 1 === 1 ? "30%" : "0",
       }}
     >
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-6 gap-2">
         {navItems.map((item) => {
           const active = pathname === item.href;
 

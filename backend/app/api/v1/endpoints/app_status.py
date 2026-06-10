@@ -25,6 +25,7 @@ def get_app_status(db: Session = Depends(get_db)):
     return {
         "mode": status.mode,
         "message": status.message,
+        "emergency_version": status.emergency_version,
         "updatedAt": status.updated_at,
     }
 
@@ -48,6 +49,7 @@ def update_app_status(
     status.mode = payload.mode
     status.message = payload.message
 
+
     if old_mode != "emergency" and payload.mode == "emergency":
         create_alert(
             db=db,
@@ -58,6 +60,8 @@ def update_app_status(
             created_by=current_user.id,
         )
 
+        if status.emergency_version == None: status.emergency_version = 0
+        status.emergency_version += 1
     status.mode = payload.mode
     status.message = payload.message
 
@@ -67,5 +71,6 @@ def update_app_status(
     return {
         "mode": status.mode,
         "message": status.message,
+        "emergency_version": status.emergency_version,
         "updatedAt": status.updated_at,
     }

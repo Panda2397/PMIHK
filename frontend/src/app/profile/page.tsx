@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { api } from "@/src/lib/api";
+import { useAuthStore } from "@/src/store/useAuthStore";
+import { useRouter } from "next/navigation";
 
 type ProfileData = {
   user: {
@@ -26,6 +28,19 @@ type ProfileData = {
 export default function ProfilePage() {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const router = useRouter();
+  const logout = useAuthStore((s) => s.logout);
+
+  function handleLogout() {
+    logout();
+
+    localStorage.removeItem("token");
+    localStorage.removeItem("refreshToken");
+
+    sessionStorage.clear();
+
+    router.replace("/login");
+  }
 
   async function fetchProfile() {
     try {
@@ -109,6 +124,30 @@ export default function ProfilePage() {
                 Role: {profile.user.role}
               </p>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                handleLogout();
+
+                router.replace("/login");
+              }}
+              className="rounded-2xl border border-red-200 bg-red-50 px-4 py-4 text-left transition hover:bg-red-100"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-red-700">
+                  ↩
+                </div>
+
+                <div>
+                  <p className="text-sm font-semibold text-red-900">Logout</p>
+
+                  <p className="text-xs text-red-700">
+                    Sign out from this device
+                  </p>
+                </div>
+              </div>
+            </button>
           </div>
 
           {!profile.user.isVerified && (

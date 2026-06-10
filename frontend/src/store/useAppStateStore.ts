@@ -7,6 +7,8 @@ type AppStateStore = {
   appMode: AppMode;
   emergencyMessage: string | null;
 
+  emergencyVersion: number;
+
   clearEmergencyMode: () => Promise<void>;
 
   setAppMode: (mode: AppMode) => void;
@@ -18,6 +20,7 @@ type AppStateStore = {
 export const useAppStateStore = create<AppStateStore>((set) => ({
   appMode: "normal",
   emergencyMessage: null,
+  emergencyVersion: 0,
 
   clearEmergencyMode: async () => {
     try {
@@ -51,6 +54,7 @@ export const useAppStateStore = create<AppStateStore>((set) => ({
       set({
         appMode: response.data.mode,
         emergencyMessage: response.data.message,
+        emergencyVersion: response.data.emergency_version,
       });
     } catch (error) {
       console.error(error);
