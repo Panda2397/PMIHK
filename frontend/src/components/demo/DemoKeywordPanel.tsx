@@ -63,13 +63,13 @@ const pages: DemoPage[] = [
     ],
     concepts: [
       {
+        title: "Rigorous Data Quality Assurance",
+        description: "Adminidtrstive Verification",
+      },
+      {
         title: "Micro-level Stakeholder Status Mapping",
         description:
           "Provides room-level visibility of resident conditions, enabling targeted assistance and more efficient emergency response.",
-      },
-      {
-        title: "Rigorous Data Quality Assurance",
-        description: "Adminidtrstive Verification",
       },
     ],
   },

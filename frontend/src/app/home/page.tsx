@@ -139,6 +139,7 @@ export default function HomeDashboardPage() {
                 onChange={(event) => setEmergencyMessage(event.target.value)}
                 rows={2}
                 placeholder="e.g. Fire incident reported near Tai Po Estate."
+                defaultValue={"Fire incident reported near Tai Yuen Estate."}
                 className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-base outline-none focus:border-black"
               />
             </div>
@@ -153,7 +154,7 @@ export default function HomeDashboardPage() {
           <div className="grid grid-cols-2 gap-3">
             <QuickActionCard
               title="Report Issue"
-              description="Submit a safety hazard with photo and location."
+              description="Submit a safety hazard with photo."
               href="/reports/select-building"
             />
             <QuickActionCard

@@ -8,6 +8,7 @@ from app.schemas.app_status import AppStatusUpdate
 from app.core.dependencies import get_current_user
 from fastapi import HTTPException
 from app.services.alert_service import create_alert
+from app.services.fcm_service import send_push_to_all
 
 router = APIRouter()
 
@@ -58,6 +59,13 @@ def update_app_status(
             alert_type="Emergency",
             priority="Critical",
             created_by=current_user.id,
+        )
+
+        send_push_to_all(
+            db=db,
+            title="Emergency mode has been activated.",
+            body=payload.message[:120],
+            url="/alerts",
         )
 
         if status.emergency_version == None: status.emergency_version = 0
